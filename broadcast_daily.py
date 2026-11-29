@@ -1,4 +1,4 @@
-# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization, Bold Action Buttons & Gold/Weather Toggles
+# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization, Plain Action Buttons & Gold/Weather Toggles
 import os
 import re
 import json
@@ -228,25 +228,47 @@ LOCALIZED_FALLBACK_BLOCKS = {
     },
 }
 
-_BOLD_UPPER_START = 0x1D5D4
-_BOLD_LOWER_START = 0x1D5EE
-_BOLD_DIGIT_START = 0x1D7EC
+RASI_DISPLAY_NAMES = {
+    "mesham": {"en": "Mesham", "ta": "மேஷம்", "hi": "मेष", "te": "మేషం", "kn": "ಮೇಷ", "ml": "മേടം"},
+    "rishabam": {"en": "Rishabam", "ta": "ரிஷபம்", "hi": "वृषभ", "te": "వృషభం", "kn": "ವೃಷಭ", "ml": "ഇടവം"},
+    "mithunam": {"en": "Mithunam", "ta": "மிதுனம்", "hi": "मिथुन", "te": "మిథునం", "kn": "ಮಿಥುನ", "ml": "മിഥുനം"},
+    "kadagam": {"en": "Kadagam", "ta": "கடகம்", "hi": "कर्क", "te": "కర్కాటకం", "kn": "ಕಟಕ", "ml": "കർക്കിടകം"},
+    "simmam": {"en": "Simmam", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"},
+    "kanni": {"en": "Kanni", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"},
+    "thulam": {"en": "Thulam", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
+    "vrischikam": {"en": "Vrischikam", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
+    "dhanusu": {"en": "Dhanusu", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"},
+    "magaram": {"en": "Magaram", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"},
+    "kumbam": {"en": "Kumbam", "ta": "கும்பம்", "hi": "कुंभ", "te": "కుంభం", "kn": "ಕುಂಭ", "ml": "കുംഭം"},
+    "meenam": {"en": "Meenam", "ta": "மீனம்", "hi": "मीन", "te": "మీనం", "kn": "ಮೀನ", "ml": "മീനം"},
+}
+
+RASI_SYMBOLS = {
+    "mesham": ("🐏", "♈"),
+    "rishabam": ("🐂", "♉"),
+    "mithunam": ("👯", "♊"),
+    "kadagam": ("🦀", "♋"),
+    "simmam": ("🦁", "♌"),
+    "kanni": ("🌾", "♍"),
+    "thulam": ("⚖️", "♎"),
+    "vrischikam": ("🦂", "♏"),
+    "dhanusu": ("🏹", "♐"),
+    "magaram": ("🐐", "♑"),
+    "kumbam": ("🏺", "♒"),
+    "meenam": ("🐟", "♓"),
+}
+
+
+def get_rasi_symbol_header(rasi_code: str, lang: str) -> str:
+    code = (rasi_code or "mesham").lower()
+    name_label = RASI_DISPLAY_NAMES.get(code, {}).get(lang) or RASI_DISPLAY_NAMES.get(code, {}).get("en", code.title())
+    emblem, glyph = RASI_SYMBOLS.get(code, ("✨", ""))
+    return f"{name_label} {emblem} {glyph}".strip()
 
 
 def bold_btn(label: str) -> str:
-    clean = re.sub(r"</?b>", "", label, flags=re.IGNORECASE)
-    out = []
-    for ch in clean:
-        o = ord(ch)
-        if 65 <= o <= 90:
-            out.append(chr(_BOLD_UPPER_START + (o - 65)))
-        elif 97 <= o <= 122:
-            out.append(chr(_BOLD_LOWER_START + (o - 97)))
-        elif 48 <= o <= 57:
-            out.append(chr(_BOLD_DIGIT_START + (o - 48)))
-        else:
-            out.append(ch)
-    return "".join(out)
+    """Returns plain unbolded button text without raw HTML tags."""
+    return re.sub(r"</?b>", "", label, flags=re.IGNORECASE)
 
 
 def lbl(lang: str) -> dict:
@@ -321,6 +343,7 @@ def render_message(
     display_date: str = "",
     show_gold_silver: bool = True,
     show_weather: bool = True,
+    rasi_key: str = "mesham",
 ) -> str:
     L = lbl(lang)
     wow = L["wow"]
@@ -333,6 +356,12 @@ def render_message(
 
     raw_wow = rasi_payload.get(lang) or defaults["wow"]
     wow_block = raw_wow.replace("🌟 <b>Rasi Guidance:</b>", f"✨ <b>{wow}:</b>")
+    symbol_header = get_rasi_symbol_header(rasi_key, lang)
+    wow_block = re.sub(
+        r"•\s*<b>[^<]*?(?:Positives Today|நற்பலன்கள்|सकारात्मक संकेत|శుభ ఫలితాలు|ಸಕಾರಾತ್ಮಕ ಅಂಶಗಳು|അനുകൂല ഫലങ്ങൾ)[^<]*?</b>",
+        f"• <b>{symbol_header}:</b>",
+        wow_block,
+    )
 
     raw_ausp = ausp_payload.get(lang) or defaults["ausp"]
     ausp_block = raw_ausp.replace("⏳ <b>Auspicious Timing", "⏰ <b>Auspicious Timing")
@@ -397,143 +426,164 @@ async def ensure_subscribers_schema(pool: asyncpg.Pool) -> None:
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;")
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();")
 
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_shared_cache (
+                edition_date DATE NOT NULL,
+                bucket_type VARCHAR(32) NOT NULL,
+                bucket_key VARCHAR(128) NOT NULL,
+                payload JSONB NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                PRIMARY KEY (edition_date, bucket_type, bucket_key)
+            );
+            """
+        )
 
-async def send_to_subscriber(
+
+async def send_telegram_message(
     session: aiohttp.ClientSession,
     pool: asyncpg.Pool,
-    sub: asyncpg.Record,
-    cache_map: dict,
-    edition_date: str,
-    display_date: str,
+    telegram_id: int,
+    text: str,
+    reply_markup: dict,
+    semaphore: asyncio.Semaphore,
 ) -> bool:
-    uid = sub["telegram_id"]
-    lang = (sub["preferred_language"] or "en").lower()
-    if lang not in CARD_LABELS:
-        lang = "en"
-    raw_loc = (sub["locality"] or sub["city"] or "Chennai").strip()
-    city_key = normalize_city_key(raw_loc)
-    rasi_key = (sub["rasi"] or "mesham").strip().lower()
-    show_gold_silver = _parse_bool_flag(sub.get("show_gold_silver"), True)
-    show_weather = _parse_bool_flag(sub.get("show_weather"), True)
-
-    deity_payload = cache_map.get(("DEITY_DAY", "TODAY"), {})
-    rasi_payload = cache_map.get(("RASI", rasi_key), {})
-    ausp_payload = cache_map.get(("AUSPICIOUS", city_key)) or cache_map.get(("AUSPICIOUS", "chennai"), {})
-    gold_payload = cache_map.get(("GOLD_INR", "INDIA"), {})
-    weather_payload = cache_map.get(("WEATHER", city_key)) or cache_map.get(("WEATHER", "chennai"), {})
-    quote_payload = cache_map.get(("QUOTE", "TODAY"), {})
-
-    text = render_message(
-        deity_payload=deity_payload,
-        rasi_payload=rasi_payload,
-        ausp_payload=ausp_payload,
-        gold_payload=gold_payload,
-        weather_payload=weather_payload,
-        quote_payload=quote_payload,
-        lang=lang,
-        edition_date=edition_date,
-        display_date=display_date,
-        show_gold_silver=show_gold_silver,
-        show_weather=show_weather,
-    )
-    reply_markup = build_inline_keyboard_dict(edition_date, uid, lang)
-
-    for attempt in range(2):
-        try:
-            async with session.post(
-                f"{TELEGRAM_API_BASE}/sendMessage",
-                json={
-                    "chat_id": uid,
-                    "text": text,
-                    "parse_mode": "HTML",
-                    "reply_markup": reply_markup,
-                },
-                timeout=aiohttp.ClientTimeout(total=15),
-            ) as resp:
-                if resp.status == 200:
-                    return True
-                if resp.status == 403:
-                    async with pool.acquire() as conn:
-                        await conn.execute(
-                            "UPDATE subscribers SET is_active = FALSE, updated_at = NOW() WHERE telegram_id = $1;",
-                            uid,
+    url = f"{TELEGRAM_API_BASE}/sendMessage"
+    payload = {
+        "chat_id": telegram_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "reply_markup": reply_markup,
+        "disable_web_page_preview": True,
+    }
+    async with semaphore:
+        for attempt in range(3):
+            try:
+                async with session.post(
+                    url,
+                    json=payload,
+                    timeout=aiohttp.ClientTimeout(total=15),
+                ) as resp:
+                    if resp.status == 200:
+                        return True
+                    if resp.status == 429:
+                        data = await resp.json()
+                        retry_after = data.get("parameters", {}).get("retry_after", 2)
+                        await asyncio.sleep(float(retry_after))
+                        continue
+                    if resp.status in (400, 403):
+                        err_body = await resp.text()
+                        logger.warning(
+                            "Deactivating blocked/unreachable user %s (HTTP %s): %s",
+                            telegram_id,
+                            resp.status,
+                            err_body[:200],
                         )
-                    return False
-                if resp.status == 429 and attempt == 0:
-                    body = await resp.json()
-                    retry_after = int(body.get("parameters", {}).get("retry_after", 3))
-                    await asyncio.sleep(min(retry_after, 30))
-                    continue
-                err_txt = await resp.text()
-                logger.warning("Telegram sendMessage failed for uid=%s (status=%s): %s", uid, resp.status, err_txt)
-                return False
-        except Exception as exc:
-            logger.warning("Broadcast error for uid=%s (attempt=%d): %s", uid, attempt + 1, exc)
-            if attempt == 0:
+                        async with pool.acquire() as conn:
+                            await conn.execute(
+                                "UPDATE subscribers SET is_active = FALSE, updated_at = NOW() WHERE telegram_id = $1;",
+                                telegram_id,
+                            )
+                        return False
+                    err_text = await resp.text()
+                    logger.error(
+                        "Telegram HTTP %s for %s: %s",
+                        resp.status,
+                        telegram_id,
+                        err_text[:200],
+                    )
+            except Exception as exc:
+                logger.warning("Attempt %s failed for %s: %s", attempt + 1, telegram_id, exc)
                 await asyncio.sleep(1.5)
     return False
 
 
-async def run_broadcast() -> None:
+async def main() -> None:
     now_ist = datetime.now(IST)
     today_ist = now_ist.date()
-    edition_date = today_ist.strftime("%Y-%m-%d")
-    display_date = today_ist.strftime("%d %b %Y")
+    edition_str = today_ist.isoformat()
+    display_date_str = today_ist.strftime("%d %b %Y")
+    logger.info("Starting AURA daily broadcast for %s IST", edition_str)
 
-    pool = await asyncpg.create_pool(
-        DATABASE_URL,
-        min_size=1,
-        max_size=5,
-        statement_cache_size=0,
-    )
+    pool = await asyncpg.create_pool(dsn=DATABASE_URL, min_size=2, max_size=10, statement_cache_size=0)
     try:
         await ensure_subscribers_schema(pool)
-
         async with pool.acquire() as conn:
-            table_exists = await conn.fetchval(
-                """
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM information_schema.tables
-                    WHERE table_schema = 'public' AND table_name = 'daily_shared_cache'
-                );
-                """
+            cache_rows = await conn.fetch(
+                "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
+                today_ist,
             )
-            cache_map = {}
-            if table_exists:
-                rows = await conn.fetch(
-                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
-                    today_ist,
+            if not cache_rows:
+                logger.warning("No cache rows found for exact date %s; falling back to latest edition.", edition_str)
+                cache_rows = await conn.fetch(
+                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 30;"
                 )
-                cache_map = {
-                    (r["bucket_type"], r["bucket_key"]): parse_payload(r["payload"])
-                    for r in rows
-                }
-            else:
-                logger.warning("daily_shared_cache table not found; broadcasting with localized fallbacks.")
 
-            subs = await conn.fetch(
-                """
-                SELECT telegram_id, preferred_language, locality, city, rasi, show_gold_silver, show_weather
-                FROM subscribers
-                WHERE COALESCE(is_active, TRUE) = TRUE;
-                """
+            subscribers = await conn.fetch(
+                "SELECT * FROM subscribers WHERE COALESCE(is_active, TRUE) = TRUE;"
             )
 
-        sent = 0
+        if not subscribers:
+            logger.info("No active subscribers found. Exiting cleanly.")
+            return
+
+        cache = {(r["bucket_type"], r["bucket_key"]): parse_payload(r["payload"]) for r in cache_rows}
+        deity_payload = cache.get(("DEITY_DAY", "TODAY")) or {}
+        gold_payload = cache.get(("GOLD_INR", "INDIA")) or {}
+        quote_payload = cache.get(("QUOTE", "TODAY")) or {}
+
+        semaphore = asyncio.Semaphore(BATCH_CONCURRENCY)
+        tasks = []
+
         async with aiohttp.ClientSession() as session:
-            for i in range(0, len(subs), BATCH_CONCURRENCY):
-                batch = subs[i : i + BATCH_CONCURRENCY]
-                results = await asyncio.gather(
-                    *(send_to_subscriber(session, pool, s, cache_map, edition_date, display_date) for s in batch)
-                )
-                sent += sum(1 for ok in results if ok)
-                await asyncio.sleep(1.05)
+            for row in subscribers:
+                sub = dict(row)
+                telegram_id = int(sub["telegram_id"])
+                lang = (sub.get("preferred_language") or "en").strip().lower()
+                if lang not in AURA_HEADERS:
+                    lang = "en"
+                rasi_key = (sub.get("rasi") or "mesham").strip().lower()
+                raw_loc = (sub.get("locality") or sub.get("city") or "chennai").strip()
+                city_key = normalize_city_key(raw_loc)
+                show_gold = _parse_bool_flag(sub.get("show_gold_silver"), True)
+                show_weather = _parse_bool_flag(sub.get("show_weather"), True)
 
-        logger.info("[%s] AURA Broadcast complete: %d/%d delivered.", edition_date, sent, len(subs))
+                rasi_payload = cache.get(("RASI", rasi_key)) or cache.get(("RASI", "mesham")) or {}
+                ausp_payload = (
+                    cache.get(("AUSPICIOUS", city_key))
+                    or cache.get(("AUSPICIOUS", "chennai"))
+                    or {}
+                )
+                weather_payload = (
+                    cache.get(("WEATHER", city_key))
+                    or cache.get(("WEATHER", "chennai"))
+                    or {}
+                )
+
+                text = render_message(
+                    deity_payload=deity_payload,
+                    rasi_payload=rasi_payload,
+                    ausp_payload=ausp_payload,
+                    gold_payload=gold_payload,
+                    weather_payload=weather_payload,
+                    quote_payload=quote_payload,
+                    lang=lang,
+                    edition_date=edition_str,
+                    display_date=display_date_str,
+                    show_gold_silver=show_gold,
+                    show_weather=show_weather,
+                    rasi_key=rasi_key,
+                )
+                kb = build_inline_keyboard_dict(edition_str, telegram_id, lang)
+                tasks.append(send_telegram_message(session, pool, telegram_id, text, kb, semaphore))
+
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        sent_ok = sum(1 for r in results if r is True)
+        logger.info("Broadcast complete for %s: %d/%d delivered.", edition_str, sent_ok, len(subscribers))
     finally:
         await pool.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(run_broadcast())
+    asyncio.run(main())
