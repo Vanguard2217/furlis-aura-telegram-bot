@@ -194,7 +194,7 @@ RASIS = [
     ("mithunam", "Mithunam", {"en": "Mithunam", "ta": "மிதுனம் (Mithunam)", "hi": "मिथुन (Mithunam)", "te": "మిథునం (Mithunam)", "kn": "ಮಿಥುನ (Mithunam)", "ml": "മിഥുനം (Mithunam)"}),
     ("kadagam", "Kadagam", {"en": "Kadagam", "ta": "கடகம் (Kadagam)", "hi": "कर्क (Kadagam)", "te": "కర్కాటకం (Kadagam)", "kn": "ಕಟಕ (Kadagam)", "ml": "കർക്കിടകം (Kadagam)"}),
     ("simmam", "Simmam", {"en": "Simmam", "ta": "சிம்மம் (Simmam)", "hi": "सिंह (Simmam)", "te": "సింహం (Simmam)", "kn": "ಸಿಂಹ (Simmam)", "ml": "ചിങ്ങം (Simmam)"}),
-    ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kन्या)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
+    ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kanni)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
     ("thulam", "Thulam", {"en": "Thulam", "ta": "துலாம் (Thulam)", "hi": "तुला (Thulam)", "te": "తుల (Thulam)", "kn": "ತುಲಾ (Thulam)", "ml": "തുലാം (Thulam)"}),
     ("vrischikam", "Vrischikam", {"en": "Vrischikam", "ta": "விருச்சிகம் (Vrischikam)", "hi": "वृश्चिक (Vrischikam)", "te": "వృశ్చికం (Vrischikam)", "kn": "ವೃಶ್ಚಿಕ (Vrischikam)", "ml": "വൃശ്ചികം (Vrischikam)"}),
     ("dhanusu", "Dhanusu", {"en": "Dhanusu", "ta": "தனுசு (Dhanusu)", "hi": "धनु (Dhanusu)", "te": "ధనుస్సు (Dhanusu)", "kn": "ಧನುಸ್ಸು (Dhanusu)", "ml": "ധനു (Dhanusu)"}),
@@ -252,11 +252,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 Edit Language",
         "btn_edit_loc": "📍 Edit Locality / City",
         "btn_edit_rasi": "✨ Edit Rasi",
-        "btn_gold_weather": "🟡🌦 Gold & Weather ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>Gold &amp; Weather ON/OFF</b>",
+        "btn_gold_weather": "🟡 Gold ⚪️ Silver | 🌦 Weather [ON/OFF]",
+        "gw_menu_title": "<b>🟡 Gold ⚪️ Silver | 🌦 Weather [ON/OFF]</b>",
         "gw_menu_desc": "Choose which optional sections appear on your daily card:",
-        "btn_toggle_gold_on": "🟡⚪️ Gold & Silver Rate: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ Gold & Silver Rate: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 Gold ⚪️ Silver: ON ✅",
+        "btn_toggle_gold_off": "🟡 Gold ⚪️ Silver: OFF ⛔",
         "btn_toggle_weather_on": "🌦 Weather: ON ✅",
         "btn_toggle_weather_off": "🌦 Weather: OFF ⛔",
         "status_on": "ON",
@@ -313,7 +313,7 @@ WELCOME_COPY = {
         "btn_sample": "📨 இன்றைய அட்டையை அனுப்புக",
         "btn_profile": "👤 சுயவிவரம்",
         "btn_other": "📣 மற்ற சேவைகள்",
-        "btn_pay": "🧺 கடை",
+        "btn_pay": "🛍 கடை",
         "btn_help": "💬 உதவி & கருத்து",
         "btn_translate": "🌐 Translate [ENG]",
         "btn_close_translation": "❌ Close Translation",
@@ -325,11 +325,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 மொழியை மாற்றுக",
         "btn_edit_loc": "📍 பகுதி / நகரத்தை மாற்றுக",
         "btn_edit_rasi": "✨ ராசியை மாற்றுக",
-        "btn_gold_weather": "🟡🌦 தங்கம் & வானிலை ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>தங்கம் &amp; வானிலை ON/OFF</b>",
+        "btn_gold_weather": "🟡 தங்கம் ⚪️ வெள்ளி | 🌦 வானிலை [ON/OFF]",
+        "gw_menu_title": "<b>🟡 தங்கம் ⚪️ வெள்ளி | 🌦 வானிலை [ON/OFF]</b>",
         "gw_menu_desc": "உங்கள் தினசரி அட்டையில் எந்தப் பகுதிகள் தோன்ற வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்:",
-        "btn_toggle_gold_on": "🟡⚪️ தங்கம் & வெள்ளி விலை: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ தங்கம் & வெள்ளி விலை: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 தங்கம் ⚪️ வெள்ளி: ON ✅",
+        "btn_toggle_gold_off": "🟡 தங்கம் ⚪️ வெள்ளி: OFF ⛔",
         "btn_toggle_weather_on": "🌦 வானிலை: ON ✅",
         "btn_toggle_weather_off": "🌦 வானிலை: OFF ⛔",
         "status_on": "ON",
@@ -386,7 +386,7 @@ WELCOME_COPY = {
         "btn_sample": "📨 आज का कार्ड अभी भेजें",
         "btn_profile": "👤 प्रोफ़ाइल",
         "btn_other": "📣 अन्य सेवाएं",
-        "btn_pay": "🧺 शॉप",
+        "btn_pay": "🛍 शॉप",
         "btn_help": "💬 सहायता व प्रतिक्रिया",
         "btn_translate": "🌐 Translate [ENG]",
         "btn_close_translation": "❌ Close Translation",
@@ -398,11 +398,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 भाषा बदलें",
         "btn_edit_loc": "📍 क्षेत्र / शहर बदलें",
         "btn_edit_rasi": "✨ राशि बदलें",
-        "btn_gold_weather": "🟡🌦 सोना & मौसम ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>सोना &amp; मौसम ON/OFF</b>",
+        "btn_gold_weather": "🟡 सोना ⚪️ चांदी | 🌦 मौसम [ON/OFF]",
+        "gw_menu_title": "<b>🟡 सोना ⚪️ चांदी | 🌦 मौसम [ON/OFF]</b>",
         "gw_menu_desc": "चुनें कि आपके दैनिक कार्ड पर कौन-से अनुभाग दिखें:",
-        "btn_toggle_gold_on": "🟡⚪️ सोना व चांदी भाव: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ सोना व चांदी भाव: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 सोना ⚪️ चांदी: ON ✅",
+        "btn_toggle_gold_off": "🟡 सोना ⚪️ चांदी: OFF ⛔",
         "btn_toggle_weather_on": "🌦 मौसम: ON ✅",
         "btn_toggle_weather_off": "🌦 मौसम: OFF ⛔",
         "status_on": "ON",
@@ -459,7 +459,7 @@ WELCOME_COPY = {
         "btn_sample": "📨 నేటి కార్డ్ ఇప్పుడే పంపండి",
         "btn_profile": "👤 ప్రొఫైల్",
         "btn_other": "📣 ఇతర సేవలు",
-        "btn_pay": "🧺 షాప్",
+        "btn_pay": "🛍 షాప్",
         "btn_help": "💬 సహాయం & అభిప్రాయం",
         "btn_translate": "🌐 Translate [ENG]",
         "btn_close_translation": "❌ Close Translation",
@@ -471,11 +471,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 భాష మార్చండి",
         "btn_edit_loc": "📍 ప్రాంతం / నగరం మార్చండి",
         "btn_edit_rasi": "✨ రాశి మార్చండి",
-        "btn_gold_weather": "🟡🌦 బంగారం & వాతావరణం ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>బంగారం &amp; వాతావరణం ON/OFF</b>",
+        "btn_gold_weather": "🟡 బంగారం ⚪️ వెండి | 🌦 వాతావరణం [ON/OFF]",
+        "gw_menu_title": "<b>🟡 బంగారం ⚪️ వెండి | 🌦 వాతావరణం [ON/OFF]</b>",
         "gw_menu_desc": "మీ రోజువారీ కార్డ్‌లో ఏ విభాగాలు కనిపించాలో ఎంచుకోండి:",
-        "btn_toggle_gold_on": "🟡⚪️ బంగారం & వెండి ధర: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ బంగారం & వెండి ధర: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 బంగారం ⚪️ వెండి: ON ✅",
+        "btn_toggle_gold_off": "🟡 బంగారం ⚪️ వెండి: OFF ⛔",
         "btn_toggle_weather_on": "🌦 వాతావరణం: ON ✅",
         "btn_toggle_weather_off": "🌦 వాతావరణం: OFF ⛔",
         "status_on": "ON",
@@ -532,7 +532,7 @@ WELCOME_COPY = {
         "btn_sample": "📨 ಇಂದಿನ ಕಾರ್ಡ್ ಈಗ ಕಳುಹಿಸಿ",
         "btn_profile": "👤 ಪ್ರೊಫೈಲ್",
         "btn_other": "📣 ಇತರೆ ಸೇವೆಗಳು",
-        "btn_pay": "🧺 ಶಾಪ್",
+        "btn_pay": "🛍 ಶಾಪ್",
         "btn_help": "💬 ಬೆಂಬಲ & ಪ್ರತಿಕ್ರಿಯೆ",
         "btn_translate": "🌐 Translate [ENG]",
         "btn_close_translation": "❌ Close Translation",
@@ -544,11 +544,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 ಭಾಷೆ ಬದಲಿಸಿ",
         "btn_edit_loc": "📍 ಪ್ರದೇಶ / ನಗರ ಬದಲಿಸಿ",
         "btn_edit_rasi": "✨ ರಾಶಿ ಬದಲಿಸಿ",
-        "btn_gold_weather": "🟡🌦 ಚಿನ್ನ & ಹವಾಮಾನ ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>ಚಿನ್ನ &amp; ಹವಾಮಾನ ON/OFF</b>",
+        "btn_gold_weather": "🟡 ಚಿನ್ನ ⚪️ ಬೆಳ್ಳಿ | 🌦 ಹವಾಮಾನ [ON/OFF]",
+        "gw_menu_title": "<b>🟡 ಚಿನ್ನ ⚪️ ಬೆಳ್ಳಿ | 🌦 ಹವಾಮಾನ [ON/OFF]</b>",
         "gw_menu_desc": "ನಿಮ್ಮ ದೈನಂದಿನ ಕಾರ್ಡ್‌ನಲ್ಲಿ ಯಾವ ವಿಭಾಗಗಳು ಕಾಣಿಸಬೇಕು ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
-        "btn_toggle_gold_on": "🟡⚪️ ಚಿನ್ನ & ಬೆಳ್ಳಿ ದರ: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ ಚಿನ್ನ & ಬೆಳ್ಳಿ ದರ: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 ಚಿನ್ನ ⚪️ ಬೆಳ್ಳಿ: ON ✅",
+        "btn_toggle_gold_off": "🟡 ಚಿನ್ನ ⚪️ ಬೆಳ್ಳಿ: OFF ⛔",
         "btn_toggle_weather_on": "🌦 ಹವಾಮಾನ: ON ✅",
         "btn_toggle_weather_off": "🌦 ಹವಾಮಾನ: OFF ⛔",
         "status_on": "ON",
@@ -605,7 +605,7 @@ WELCOME_COPY = {
         "btn_sample": "📨 ഇന്നത്തെ കാർഡ് ഇപ്പോൾ അയയ്ക്കുക",
         "btn_profile": "👤 പ്രൊഫൈൽ",
         "btn_other": "📣 മറ്റ് സേവനങ്ങൾ",
-        "btn_pay": "🧺 ഷോപ്പ്",
+        "btn_pay": "🛍 ഷോപ്പ്",
         "btn_help": "💬 സഹായവും പ്രതികരണവും",
         "btn_translate": "🌐 Translate [ENG]",
         "btn_close_translation": "❌ Close Translation",
@@ -617,11 +617,11 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 ഭാഷ മാറ്റുക",
         "btn_edit_loc": "📍 പ്രദേശം / നഗരം മാറ്റുക",
         "btn_edit_rasi": "✨ രാശി മാറ്റുക",
-        "btn_gold_weather": "🟡🌦 സ്വർണ്ണം & കാലാവസ്ഥ ON/OFF",
-        "gw_menu_title": "🟡🌦 <b>സ്വർണ്ണം &amp; കാലാവസ്ഥ ON/OFF</b>",
+        "btn_gold_weather": "🟡 സ്വർണ്ണം ⚪️ വെള്ളി | 🌦 കാലാവസ്ഥ [ON/OFF]",
+        "gw_menu_title": "<b>🟡 സ്വർണ്ണം ⚪️ വെള്ളി | 🌦 കാലാവസ്ഥ [ON/OFF]</b>",
         "gw_menu_desc": "നിങ്ങളുടെ ദൈനംദിന കാർഡിൽ ഏതൊക്കെ വിഭാഗങ്ങൾ കാണണമെന്ന് തിരഞ്ഞെടുക്കുക:",
-        "btn_toggle_gold_on": "🟡⚪️ സ്വർണ്ണ & വെള്ളി നിരക്ക്: ON ✅",
-        "btn_toggle_gold_off": "🟡⚪️ സ്വർണ്ണ & വെള്ളി നിരക്ക്: OFF ⛔",
+        "btn_toggle_gold_on": "🟡 സ്വർണ്ണം ⚪️ വെള്ളി: ON ✅",
+        "btn_toggle_gold_off": "🟡 സ്വർണ്ണം ⚪️ വെള്ളി: OFF ⛔",
         "btn_toggle_weather_on": "🌦 കാലാവസ്ഥ: ON ✅",
         "btn_toggle_weather_off": "🌦 കാലാവസ്ഥ: OFF ⛔",
         "status_on": "ON",
@@ -650,8 +650,9 @@ CACHED_DEITY_PHOTO_IDS: dict[str, str] = {}
 SUBSCRIBERS_COLUMNS: Optional[set[str]] = None
 HAS_LOCALITY_COLUMN: Optional[bool] = None
 
-# Tracks previously sent card message IDs per chat so a new card cleans out older cards
+# Tracks previously sent card message IDs & media metadata per chat so updates edit in-place
 CHAT_CARD_HISTORY: dict[int, list[int]] = {}
+CHAT_CARD_META: dict[int, dict[int, dict]] = {}
 
 EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("first_name", "TEXT"),
@@ -669,6 +670,27 @@ EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
     ("updated_at", "TIMESTAMPTZ DEFAULT NOW()"),
 ]
+
+_BOLD_UPPER_START = 0x1D5D4  # Mathematical Sans-Serif Bold A
+_BOLD_LOWER_START = 0x1D5EE  # Mathematical Sans-Serif Bold a
+_BOLD_DIGIT_START = 0x1D7EC  # Mathematical Sans-Serif Bold 0
+
+
+def bold_btn(label: str) -> str:
+    """Renders inline keyboard button labels in bold Unicode without exposing raw HTML tags."""
+    clean = re.sub(r"</?b>", "", label, flags=re.IGNORECASE)
+    out = []
+    for ch in clean:
+        o = ord(ch)
+        if 65 <= o <= 90:
+            out.append(chr(_BOLD_UPPER_START + (o - 65)))
+        elif 97 <= o <= 122:
+            out.append(chr(_BOLD_LOWER_START + (o - 97)))
+        elif 48 <= o <= 57:
+            out.append(chr(_BOLD_DIGIT_START + (o - 48)))
+        else:
+            out.append(ch)
+    return "".join(out)
 
 
 def get_card_header(lang: Optional[str] = "en") -> str:
@@ -884,7 +906,7 @@ async def ensure_subscribers_schema() -> None:
             for stmt in ddl_statements:
                 await conn.execute(stmt)
             cols = await _reconcile_subscribers_columns(conn, force_refresh=True)
-        logger.info("Database schema verified successfully. subscribers columns=%s", sorted(cols))
+            logger.info("Database schema verified successfully. subscribers columns=%s", sorted(cols))
     except Exception as exc:
         logger.warning("Schema check notice: %s", exc)
 
@@ -1088,7 +1110,7 @@ async def log_incoming_update_trace(update: Update, context: ContextTypes.DEFAUL
 
 
 # ---------------------------------------------------------------------------
-# Message Tracking, Card History Cleanup & Panel Helpers
+# Message Tracking, Card History Cleanup, In-Place Card Updates & Panel Helpers
 # ---------------------------------------------------------------------------
 def track_onboarding_msg(context: ContextTypes.DEFAULT_TYPE, msg_id: Optional[int]) -> None:
     if not msg_id:
@@ -1138,16 +1160,19 @@ def _record_card_message_id(
     chat_id: int,
     msg_id: Optional[int],
     context: Optional[ContextTypes.DEFAULT_TYPE] = None,
+    is_caption: bool = False,
 ) -> None:
     if not msg_id:
         return
     hist = CHAT_CARD_HISTORY.setdefault(chat_id, [])
     if msg_id not in hist:
         hist.append(msg_id)
+    CHAT_CARD_META.setdefault(chat_id, {})[msg_id] = {"is_caption": is_caption}
     if context is not None:
         ud_hist = context.user_data.setdefault("card_msg_ids", [])
         if msg_id not in ud_hist:
             ud_hist.append(msg_id)
+        context.user_data.setdefault("card_msg_meta", {})[msg_id] = {"is_caption": is_caption}
 
 
 async def clear_previous_cards(
@@ -1164,6 +1189,7 @@ async def clear_previous_cards(
                 candidate_ids.append(mid)
 
     remaining: list[int] = []
+    chat_meta = CHAT_CARD_META.get(chat_id, {})
     for mid in candidate_ids:
         if keep_msg_id is not None and mid == keep_msg_id:
             remaining.append(mid)
@@ -1172,6 +1198,9 @@ async def clear_previous_cards(
             await bot.delete_message(chat_id=chat_id, message_id=mid)
         except Exception:
             pass
+        chat_meta.pop(mid, None)
+        if context is not None:
+            context.user_data.get("card_msg_meta", {}).pop(mid, None)
 
     CHAT_CARD_HISTORY[chat_id] = remaining
     if context is not None:
@@ -1261,6 +1290,97 @@ async def safe_edit_or_reply(
     return None
 
 
+async def edit_existing_card_in_place(
+    bot,
+    chat_id: int,
+    telegram_id: int,
+    lang: str,
+    rasi: str,
+    city: str,
+    target_date: date,
+    cache: dict,
+    context: Optional[ContextTypes.DEFAULT_TYPE] = None,
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
+) -> bool:
+    """Edits the existing daily card message in-place (caption or text) so toggling
+    Gold/Silver or Weather updates the card immediately without deleting and recreating it."""
+    candidate_ids: list[int] = list(CHAT_CARD_HISTORY.get(chat_id, []))
+    if context is not None:
+        for mid in context.user_data.get("card_msg_ids", []):
+            if mid not in candidate_ids:
+                candidate_ids.append(mid)
+
+    if not candidate_ids:
+        return False
+
+    target_msg_id = candidate_ids[-1]
+    meta = CHAT_CARD_META.get(chat_id, {}).get(target_msg_id)
+    if meta is None and context is not None:
+        meta = context.user_data.get("card_msg_meta", {}).get(target_msg_id)
+
+    message_text = _build_card_message_from_cache(
+        cache,
+        lang,
+        rasi,
+        city,
+        target_date,
+        show_gold_silver=show_gold_silver,
+        show_weather=show_weather,
+    )
+    reply_markup = build_daily_action_keyboard(telegram_id, lang, str(target_date))
+
+    is_caption = meta.get("is_caption", False) if isinstance(meta, dict) else False
+
+    if is_caption:
+        if len(message_text) <= 1024:
+            try:
+                await bot.edit_message_caption(
+                    chat_id=chat_id,
+                    message_id=target_msg_id,
+                    caption=message_text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=reply_markup,
+                )
+                return True
+            except BadRequest as exc:
+                if "Message is not modified" in str(exc):
+                    return True
+                logger.debug("In-place edit_message_caption fallback: %s", exc)
+        return False
+
+    # Try text message edit first; if unknown media type, try caption edit as fallback
+    try:
+        await bot.edit_message_text(
+            chat_id=chat_id,
+            message_id=target_msg_id,
+            text=message_text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=reply_markup,
+        )
+        return True
+    except BadRequest as exc:
+        err_s = str(exc)
+        if "Message is not modified" in err_s:
+            return True
+        if "there is no text in the message to edit" in err_s.lower() and len(message_text) <= 1024:
+            try:
+                await bot.edit_message_caption(
+                    chat_id=chat_id,
+                    message_id=target_msg_id,
+                    caption=message_text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=reply_markup,
+                )
+                _record_card_message_id(chat_id, target_msg_id, context=context, is_caption=True)
+                return True
+            except Exception as cap_exc:
+                logger.debug("Caption fallback edit failed: %s", cap_exc)
+        logger.debug("In-place edit_message_text fallback: %s", exc)
+
+    return False
+
+
 async def deliver_card_to_chat(
     bot,
     chat_id: int,
@@ -1296,7 +1416,6 @@ async def deliver_card_to_chat(
         except Exception:
             pass
 
-    sent_ids: list[int] = []
     if deity_path:
         cache_key = deity_path.name
         try:
@@ -1319,29 +1438,27 @@ async def deliver_card_to_chat(
                             parse_mode=ParseMode.HTML,
                             reply_markup=reply_markup,
                         )
-                    if sent_photo.photo:
-                        CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
-                sent_ids.append(sent_photo.message_id)
+                if sent_photo.photo:
+                    CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
+                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=True)
+                return
             else:
                 if cached_file_id:
                     sent_photo = await bot.send_photo(chat_id=chat_id, photo=cached_file_id)
                 else:
                     with open(deity_path, "rb") as pf:
                         sent_photo = await bot.send_photo(chat_id=chat_id, photo=pf)
-                    if sent_photo.photo:
-                        CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
-                sent_ids.append(sent_photo.message_id)
+                if sent_photo.photo:
+                    CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
+                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=False)
                 sent_msg = await bot.send_message(
                     chat_id=chat_id,
                     text=message_text,
                     parse_mode=ParseMode.HTML,
                     reply_markup=reply_markup,
                 )
-                sent_ids.append(sent_msg.message_id)
-
-            for mid in sent_ids:
-                _record_card_message_id(chat_id, mid, context=context)
-            return
+                _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
+                return
         except Exception as exc:
             logger.warning("Deity photo send fallback (%s): %s", deity_path, exc)
 
@@ -1351,7 +1468,7 @@ async def deliver_card_to_chat(
         parse_mode=ParseMode.HTML,
         reply_markup=reply_markup,
     )
-    _record_card_message_id(chat_id, sent_msg.message_id, context=context)
+    _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
 
 
 async def send_card_with_deity_image(
@@ -1399,9 +1516,9 @@ async def send_card_with_deity_image(
                             parse_mode=ParseMode.HTML,
                             reply_markup=reply_markup,
                         )
-                    if sent_photo.photo:
-                        CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
-                _record_card_message_id(chat_id, sent_photo.message_id, context=context)
+                if sent_photo.photo:
+                    CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
+                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=True)
                 return
         except Exception as exc:
             logger.warning("Deity photo send fallback (%s): %s", deity_path, exc)
@@ -1412,25 +1529,25 @@ async def send_card_with_deity_image(
         parse_mode=ParseMode.HTML,
         reply_markup=reply_markup,
     )
-    _record_card_message_id(chat_id, sent_msg.message_id, context=context)
+    _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
 
 
 # ---------------------------------------------------------------------------
-# UI Builders
+# UI Builders (All Action Button Labels Styled in Bold)
 # ---------------------------------------------------------------------------
 def build_language_keyboard(lang_prefix: str = "lang") -> InlineKeyboardMarkup:
     rows = [
         [
-            InlineKeyboardButton("English", callback_data=f"{lang_prefix}:en"),
-            InlineKeyboardButton("தமிழ் (Tamil)", callback_data=f"{lang_prefix}:ta"),
+            InlineKeyboardButton(bold_btn("English"), callback_data=f"{lang_prefix}:en"),
+            InlineKeyboardButton(bold_btn("தமிழ் (Tamil)"), callback_data=f"{lang_prefix}:ta"),
         ],
         [
-            InlineKeyboardButton("हिन्दी (Hindi)", callback_data=f"{lang_prefix}:hi"),
-            InlineKeyboardButton("తెలుగు (Telugu)", callback_data=f"{lang_prefix}:te"),
+            InlineKeyboardButton(bold_btn("हिन्दी (Hindi)"), callback_data=f"{lang_prefix}:hi"),
+            InlineKeyboardButton(bold_btn("తెలుగు (Telugu)"), callback_data=f"{lang_prefix}:te"),
         ],
         [
-            InlineKeyboardButton("ಕನ್ನಡ (Kannada)", callback_data=f"{lang_prefix}:kn"),
-            InlineKeyboardButton("മലയാളം (Malayalam)", callback_data=f"{lang_prefix}:ml"),
+            InlineKeyboardButton(bold_btn("ಕನ್ನಡ (Kannada)"), callback_data=f"{lang_prefix}:kn"),
+            InlineKeyboardButton(bold_btn("മലയാളം (Malayalam)"), callback_data=f"{lang_prefix}:ml"),
         ],
     ]
     return InlineKeyboardMarkup(rows)
@@ -1494,12 +1611,12 @@ def build_rasi_keyboard(lang: str = "en", prefix: str = "rasi", include_back: bo
     for i in range(0, len(RASIS), 3):
         rows.append(
             [
-                InlineKeyboardButton(r_map.get(lang) or r_map["en"], callback_data=f"{prefix}:{r_code}")
+                InlineKeyboardButton(bold_btn(r_map.get(lang) or r_map["en"]), callback_data=f"{prefix}:{r_code}")
                 for r_code, _, r_map in RASIS[i : i + 3]
             ]
         )
     if include_back:
-        rows.append([InlineKeyboardButton(c["back_loc"], callback_data="back:location")])
+        rows.append([InlineKeyboardButton(bold_btn(c["back_loc"]), callback_data="back:location")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -1526,10 +1643,10 @@ def build_gold_weather_menu(
 
     kb = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton(gold_btn_text, callback_data="toggle_gw:gold")],
-            [InlineKeyboardButton(weather_btn_text, callback_data="toggle_gw:weather")],
-            [InlineKeyboardButton(c["back_profile"], callback_data="back:profile")],
-            [InlineKeyboardButton(c["back_card"], callback_data="back:card")],
+            [InlineKeyboardButton(bold_btn(gold_btn_text), callback_data="toggle_gw:gold")],
+            [InlineKeyboardButton(bold_btn(weather_btn_text), callback_data="toggle_gw:weather")],
+            [InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")],
+            [InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")],
         ]
     )
     return text, kb
@@ -1541,17 +1658,17 @@ def build_daily_action_keyboard(telegram_id: int, lang: str, edition_date: str) 
 
     rows = [
         [
-            InlineKeyboardButton(c["btn_profile"], callback_data="panel:profile"),
-            InlineKeyboardButton(c["btn_other"], callback_data="menu:other_services"),
+            InlineKeyboardButton(bold_btn(c["btn_profile"]), callback_data="panel:profile"),
+            InlineKeyboardButton(bold_btn(c["btn_other"]), callback_data="menu:other_services"),
         ],
         [
-            InlineKeyboardButton(c["btn_pay"], url=pay_url),
-            InlineKeyboardButton(c["btn_help"], callback_data="menu:help_feedback"),
+            InlineKeyboardButton(bold_btn(c["btn_pay"]), url=pay_url),
+            InlineKeyboardButton(bold_btn(c["btn_help"]), callback_data="menu:help_feedback"),
         ],
     ]
     if lang != "en":
         rows.append(
-            [InlineKeyboardButton(c["btn_translate"], callback_data=f"translate:en:{edition_date}")]
+            [InlineKeyboardButton(bold_btn(c["btn_translate"]), callback_data=f"translate:en:{edition_date}")]
         )
     return InlineKeyboardMarkup(rows)
 
@@ -1632,7 +1749,7 @@ async def set_language_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
     first_name = update.effective_user.first_name if update.effective_user else "Friend"
     kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(c["back_lang"], callback_data="back:lang")]]
+        [[InlineKeyboardButton(bold_btn(c["back_lang"]), callback_data="back:lang")]]
     )
     await safe_edit_or_reply(update, context, build_welcome_dob_text(first_name, lang_code), reply_markup=kb)
     if query.message:
@@ -1659,7 +1776,7 @@ async def set_dob_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     context.user_data["dob"] = dob_clean
 
     kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(c["back_dob"], callback_data="back:dob")]]
+        [[InlineKeyboardButton(bold_btn(c["back_dob"]), callback_data="back:dob")]]
     )
     sent = await update.message.reply_text(
         build_location_step_text(lang, dob_clean),
@@ -1749,8 +1866,8 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         )
         kb = InlineKeyboardMarkup(
             [
-                [InlineKeyboardButton(c["btn_sample"], callback_data="send_sample_now")],
-                [InlineKeyboardButton(c["btn_profile"], callback_data="panel:profile")],
+                [InlineKeyboardButton(bold_btn(c["btn_sample"]), callback_data="send_sample_now")],
+                [InlineKeyboardButton(bold_btn(c["btn_profile"]), callback_data="panel:profile")],
             ]
         )
         await safe_edit_or_reply(update, context, confirmation_text, reply_markup=kb)
@@ -1803,9 +1920,10 @@ async def _refresh_card_after_profile_change(
     context: ContextTypes.DEFAULT_TYPE,
     telegram_id: int,
     ephemeral_msg_ids: Optional[list[Optional[int]]] = None,
+    prefer_in_place: bool = False,
 ) -> None:
-    """Re-delivers the card (and clears old cards + transient confirmation trails)
-    when profile fields or Gold/Weather preferences change."""
+    """Updates the existing card in-place when prefer_in_place=True (e.g. Gold/Weather toggle),
+    or re-delivers if no existing card can be edited in-place."""
     today_ist = datetime.now(IST).date()
     sub = {}
     rows = []
@@ -1833,19 +1951,36 @@ async def _refresh_card_after_profile_change(
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
 
     chat_id = update.effective_chat.id if update.effective_chat else telegram_id
-    await deliver_card_to_chat(
-        bot=context.bot,
-        chat_id=chat_id,
-        telegram_id=telegram_id,
-        lang=lang,
-        rasi=rasi,
-        city=city,
-        target_date=today_ist,
-        cache=cache,
-        context=context,
-        show_gold_silver=show_gold,
-        show_weather=show_weather,
-    )
+    edited_in_place = False
+    if prefer_in_place:
+        edited_in_place = await edit_existing_card_in_place(
+            bot=context.bot,
+            chat_id=chat_id,
+            telegram_id=telegram_id,
+            lang=lang,
+            rasi=rasi,
+            city=city,
+            target_date=today_ist,
+            cache=cache,
+            context=context,
+            show_gold_silver=show_gold,
+            show_weather=show_weather,
+        )
+
+    if not edited_in_place:
+        await deliver_card_to_chat(
+            bot=context.bot,
+            chat_id=chat_id,
+            telegram_id=telegram_id,
+            lang=lang,
+            rasi=rasi,
+            city=city,
+            target_date=today_ist,
+            cache=cache,
+            context=context,
+            show_gold_silver=show_gold,
+            show_weather=show_weather,
+        )
     context.user_data["profile_dirty"] = False
 
     if POST_EDIT_CONFIRM_DELAY_SEC > 0:
@@ -1906,25 +2041,25 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
         kb = InlineKeyboardMarkup(
             [
                 [
-                    InlineKeyboardButton(c["btn_edit_name"], callback_data="editfield:first_name"),
-                    InlineKeyboardButton(c["btn_edit_dob"], callback_data="editfield:dob"),
+                    InlineKeyboardButton(bold_btn(c["btn_edit_name"]), callback_data="editfield:first_name"),
+                    InlineKeyboardButton(bold_btn(c["btn_edit_dob"]), callback_data="editfield:dob"),
                 ],
                 [
-                    InlineKeyboardButton(c["btn_edit_lang"], callback_data="editfield:preferred_language"),
-                    InlineKeyboardButton(c["btn_edit_loc"], callback_data="editfield:locality"),
+                    InlineKeyboardButton(bold_btn(c["btn_edit_lang"]), callback_data="editfield:preferred_language"),
+                    InlineKeyboardButton(bold_btn(c["btn_edit_loc"]), callback_data="editfield:locality"),
                 ],
                 [
-                    InlineKeyboardButton(c["btn_edit_rasi"], callback_data="editfield:rasi"),
+                    InlineKeyboardButton(bold_btn(c["btn_edit_rasi"]), callback_data="editfield:rasi"),
                 ],
                 [
-                    InlineKeyboardButton(c["btn_gold_weather"], callback_data="panel:gold_weather"),
+                    InlineKeyboardButton(bold_btn(c["btn_gold_weather"]), callback_data="panel:gold_weather"),
                 ],
                 [
-                    InlineKeyboardButton(c["btn_privacy"], callback_data="panel:dpdpa"),
-                    InlineKeyboardButton(c["btn_delete"], callback_data="action:confirm_delete"),
+                    InlineKeyboardButton(bold_btn(c["btn_privacy"]), callback_data="panel:dpdpa"),
+                    InlineKeyboardButton(bold_btn(c["btn_delete"]), callback_data="action:confirm_delete"),
                 ],
                 [
-                    InlineKeyboardButton(c["back_card"], callback_data="back:card"),
+                    InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card"),
                 ],
             ]
         )
@@ -1978,8 +2113,6 @@ async def toggle_gold_weather_callback(update: Update, context: ContextTypes.DEF
     else:
         return
 
-    context.user_data["profile_dirty"] = True
-
     # Refresh the toggle sub-menu in-place so the user sees the updated ON/OFF state immediately
     menu_text, menu_kb = build_gold_weather_menu(lang, show_gold, show_weather)
     await safe_edit_or_reply(update, context, menu_text, reply_markup=menu_kb, preserve_source_message=True)
@@ -1991,11 +2124,13 @@ async def toggle_gold_weather_callback(update: Update, context: ContextTypes.DEF
     )
     track_ephemeral_edit_msg(context, confirm_msg.message_id)
 
+    # Update the existing card in-place without deleting or recreating it
     await _refresh_card_after_profile_change(
         update,
         context,
         telegram_id,
         ephemeral_msg_ids=[confirm_msg.message_id],
+        prefer_in_place=True,
     )
 
 
@@ -2014,7 +2149,7 @@ async def open_other_services_panel(update: Update, context: ContextTypes.DEFAUL
 
     text = f"{hdr}{c['other_title']}\n\n{c['other_body']}"
     kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(c["back_card"], callback_data="back:card")]]
+        [[InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")]]
     )
     await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
 
@@ -2033,7 +2168,7 @@ async def open_help_feedback_panel(update: Update, context: ContextTypes.DEFAULT
     hdr = get_card_header(lang)
 
     text = f"{hdr}{c['help_title']}\n\n{c['help_prompt']}"
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_card"], callback_data="back:card")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")]])
     await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
     return FEEDBACK_TEXT
 
@@ -2049,7 +2184,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
     hdr = get_card_header(lang)
 
     if not feedback_body:
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_card"], callback_data="back:card")]])
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")]])
         await update.message.reply_text(
             f"{hdr}{c['help_prompt']}",
             parse_mode=ParseMode.HTML,
@@ -2089,7 +2224,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             logger.warning("Admin support forward notice: %s", exc)
 
     context.user_data.pop("awaiting_feedback", None)
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_card"], callback_data="back:card")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")]])
     await update.message.reply_text(
         f"{hdr}{c['help_received']}",
         parse_mode=ParseMode.HTML,
@@ -2110,8 +2245,8 @@ async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     text = f"{hdr}{c['dpdpa_title']}\n\n{c['dpdpa_body']}"
     kb = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton(c["btn_delete"], callback_data="action:confirm_delete")],
-            [InlineKeyboardButton(c["back_profile"], callback_data="back:profile")],
+            [InlineKeyboardButton(bold_btn(c["btn_delete"]), callback_data="action:confirm_delete")],
+            [InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")],
         ]
     )
     await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
@@ -2128,8 +2263,8 @@ async def confirm_delete_callback(update: Update, context: ContextTypes.DEFAULT_
 
     kb = InlineKeyboardMarkup(
         [
-            [InlineKeyboardButton(c["btn_confirm_delete"], callback_data="action:delete_data")],
-            [InlineKeyboardButton(c["back_profile"], callback_data="back:profile")],
+            [InlineKeyboardButton(bold_btn(c["btn_confirm_delete"]), callback_data="action:delete_data")],
+            [InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")],
         ]
     )
     await safe_edit_or_reply(update, context, f"{hdr}{c['confirm_delete_body']}", reply_markup=kb, preserve_source_message=True)
@@ -2152,7 +2287,7 @@ async def start_edit_field(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     if field == "preferred_language":
         rows = build_language_keyboard("editval_lang").inline_keyboard
-        kb = InlineKeyboardMarkup(list(rows) + [[InlineKeyboardButton(c["back_profile"], callback_data="back:profile")]])
+        kb = InlineKeyboardMarkup(list(rows) + [[InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")]])
         await safe_edit_or_reply(
             update,
             context,
@@ -2165,7 +2300,7 @@ async def start_edit_field(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     if field == "rasi":
         rows = build_rasi_keyboard(lang=lang, prefix="editval_rasi", include_back=False).inline_keyboard
-        kb = InlineKeyboardMarkup(list(rows) + [[InlineKeyboardButton(c["back_profile"], callback_data="back:profile")]])
+        kb = InlineKeyboardMarkup(list(rows) + [[InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")]])
         await safe_edit_or_reply(
             update,
             context,
@@ -2181,7 +2316,7 @@ async def start_edit_field(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         "dob": f"{hdr}{c['step1']}",
         "locality": f"{hdr}{c['step2']}",
     }
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_profile"], callback_data="back:profile")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")]])
     await safe_edit_or_reply(
         update,
         context,
@@ -2231,6 +2366,7 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         context,
         telegram_id,
         ephemeral_msg_ids=[confirm_msg_id],
+        prefer_in_place=True,
     )
     if chat_id:
         await cleanup_ephemeral_edit_messages(context.bot, chat_id=chat_id, context=context)
@@ -2253,7 +2389,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
     lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
     c = copy_for(lang)
     hdr = get_card_header(lang)
-    retry_kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_profile"], callback_data="back:profile")]])
+    retry_kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")]])
 
     if field == "dob":
         if not re.match(r"^\d{2}[-/]\d{2}[-/]\d{4}$", raw):
@@ -2297,6 +2433,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
         context,
         telegram_id,
         ephemeral_msg_ids=[confirm_msg.message_id],
+        prefer_in_place=True,
     )
     if chat_id:
         await cleanup_ephemeral_edit_messages(context.bot, chat_id=chat_id, context=context)
@@ -2330,7 +2467,12 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
         was_dirty = bool(context.user_data.pop("profile_dirty", False))
         if was_dirty:
             telegram_id = query.from_user.id if query else update.effective_user.id
-            await _refresh_card_after_profile_change(update, context, telegram_id)
+            await _refresh_card_after_profile_change(
+                update,
+                context,
+                telegram_id,
+                prefer_in_place=True,
+            )
             if current_msg_id and chat_id:
                 try:
                     await context.bot.delete_message(chat_id=chat_id, message_id=current_msg_id)
@@ -2364,7 +2506,7 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
     if target == "dob":
         first_name = update.effective_user.first_name if update.effective_user else "Friend"
         kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(c["back_lang"], callback_data="back:lang")]]
+            [[InlineKeyboardButton(bold_btn(c["back_lang"]), callback_data="back:lang")]]
         )
         await safe_edit_or_reply(
             update,
@@ -2377,7 +2519,7 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
     if target == "location":
         dob = context.user_data.get("dob", "")
         kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(c["back_dob"], callback_data="back:dob")]]
+            [[InlineKeyboardButton(bold_btn(c["back_dob"]), callback_data="back:dob")]]
         )
         await safe_edit_or_reply(
             update,
@@ -2543,8 +2685,8 @@ async def scheduled_0430_ist_card_job(context: ContextTypes.DEFAULT_TYPE) -> Non
                     telegram_id,
                     today_ist,
                 )
-            if not inserted:
-                continue
+                if not inserted:
+                    continue
 
             lang = sub.get("preferred_language") or "en"
             rasi = (sub.get("rasi") or "mesham").lower()
@@ -2640,7 +2782,7 @@ async def translate_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
         show_weather=show_weather,
     )
     close_kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("❌ Close Translation", callback_data="close_translation")]]
+        [[InlineKeyboardButton(bold_btn("❌ Close Translation"), callback_data="close_translation")]]
     )
     await query.message.reply_text(en_text, parse_mode=ParseMode.HTML, reply_markup=close_kb)
 
@@ -2839,7 +2981,7 @@ async def main() -> None:
         try:
             if application.running:
                 await application.stop()
-            await application.shutdown()
+                await application.shutdown()
         except Exception as exc:
             logger.warning("Application shutdown notice: %s", exc)
         try:
