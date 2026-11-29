@@ -194,7 +194,7 @@ RASIS = [
     ("mithunam", "Mithunam", {"en": "Mithunam", "ta": "மிதுனம் (Mithunam)", "hi": "मिथुन (Mithunam)", "te": "మిథునం (Mithunam)", "kn": "ಮಿಥುನ (Mithunam)", "ml": "മിഥുനം (Mithunam)"}),
     ("kadagam", "Kadagam", {"en": "Kadagam", "ta": "கடகம் (Kadagam)", "hi": "कर्क (Kadagam)", "te": "కర్కాటకం (Kadagam)", "kn": "ಕಟಕ (Kadagam)", "ml": "കർക്കിടകം (Kadagam)"}),
     ("simmam", "Simmam", {"en": "Simmam", "ta": "சிம்மம் (Simmam)", "hi": "सिंह (Simmam)", "te": "సింహం (Simmam)", "kn": "ಸಿಂಹ (Simmam)", "ml": "ചിങ്ങം (Simmam)"}),
-    ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kanni)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
+    ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kन्या)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
     ("thulam", "Thulam", {"en": "Thulam", "ta": "துலாம் (Thulam)", "hi": "तुला (Thulam)", "te": "తుల (Thulam)", "kn": "ತುಲಾ (Thulam)", "ml": "തുലാം (Thulam)"}),
     ("vrischikam", "Vrischikam", {"en": "Vrischikam", "ta": "விருச்சிகம் (Vrischikam)", "hi": "वृश्चिक (Vrischikam)", "te": "వృశ్చికం (Vrischikam)", "kn": "ವೃಶ್ಚಿಕ (Vrischikam)", "ml": "വൃശ്ചികം (Vrischikam)"}),
     ("dhanusu", "Dhanusu", {"en": "Dhanusu", "ta": "தனுசு (Dhanusu)", "hi": "धनु (Dhanusu)", "te": "ధనుస్సు (Dhanusu)", "kn": "ಧನುಸ್ಸು (Dhanusu)", "ml": "ധനു (Dhanusu)"}),
@@ -233,6 +233,9 @@ WELCOME_COPY = {
         "lbl_dob": "Date of Birth",
         "lbl_loc": "Locality / City",
         "lbl_rasi": "Zodiac / Rasi",
+        "lbl_gold_weather": "Gold &amp; Weather",
+        "lbl_gold_silver_toggle": "Gold &amp; Silver Rate",
+        "lbl_weather_toggle": "Weather",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 Send Today's Card Now",
         "btn_profile": "👤 Profile",
@@ -249,6 +252,15 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 Edit Language",
         "btn_edit_loc": "📍 Edit Locality / City",
         "btn_edit_rasi": "✨ Edit Rasi",
+        "btn_gold_weather": "🟡🌦 Gold & Weather ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>Gold &amp; Weather ON/OFF</b>",
+        "gw_menu_desc": "Choose which optional sections appear on your daily card:",
+        "btn_toggle_gold_on": "🟡⚪️ Gold & Silver Rate: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ Gold & Silver Rate: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 Weather: ON ✅",
+        "btn_toggle_weather_off": "🌦 Weather: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>Your Profile &amp; Preferences</b>",
         "other_title": "📣 <b>Other Services</b>",
         "other_body": "• Daily Panchang, Rasi, Gold Rate / Silver Rate &amp; Local Weather telemetry.\n• Tap below to return to your daily card.",
@@ -257,7 +269,7 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged for our team.",
         "dpdpa_title": "🔒 <b>Privacy &amp; Data (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>Data Stored:</b> Name, Preferred Language, Date of Birth, Locality/City, Rasi, and any support messages you send.\n"
+            "• <b>Data Stored:</b> Name, Preferred Language, Date of Birth, Locality/City, Rasi, Gold/Weather display preferences, and any support messages you send.\n"
             "• <b>Purpose:</b> Personalizing your daily 04:30 AM IST AURA card and responding to support requests.\n"
             "• <b>Your Rights:</b> Edit details anytime in Profile, or erase all records permanently via <b>Delete My Data</b> or /delete_data."
         ),
@@ -294,6 +306,9 @@ WELCOME_COPY = {
         "lbl_dob": "பிறந்த தேதி",
         "lbl_loc": "பகுதி / நகரம்",
         "lbl_rasi": "ராசி",
+        "lbl_gold_weather": "தங்கம் &amp; வானிலை",
+        "lbl_gold_silver_toggle": "தங்கம் &amp; வெள்ளி விலை",
+        "lbl_weather_toggle": "வானிலை",
         "lbl_time": "<b>தினசரி தகவல் பெரும் நேரம்:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 இன்றைய அட்டையை அனுப்புக",
         "btn_profile": "👤 சுயவிவரம்",
@@ -310,15 +325,24 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 மொழியை மாற்றுக",
         "btn_edit_loc": "📍 பகுதி / நகரத்தை மாற்றுக",
         "btn_edit_rasi": "✨ ராசியை மாற்றுக",
+        "btn_gold_weather": "🟡🌦 தங்கம் & வானிலை ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>தங்கம் &amp; வானிலை ON/OFF</b>",
+        "gw_menu_desc": "உங்கள் தினசரி அட்டையில் எந்தப் பகுதிகள் தோன்ற வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்:",
+        "btn_toggle_gold_on": "🟡⚪️ தங்கம் & வெள்ளி விலை: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ தங்கம் & வெள்ளி விலை: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 வானிலை: ON ✅",
+        "btn_toggle_weather_off": "🌦 வானிலை: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>உங்கள் சுயவிவரம் &amp; விருப்பங்கள்</b>",
         "other_title": "📣 <b>மற்ற சேவைகள்</b>",
         "other_body": "• தினசரி பஞ்சாங்கம், ராசி, தங்கம் விலை / வெள்ளி விலை &amp; உள்ளூர் வானிலை விவரங்கள்.\n• அட்டைக்குத் திரும்ப கீழே உள்ள பொத்தானைத் தட்டவும்.",
-        "help_title": "💬 <b>உதவி &amp; கருத்து</b>",
+        "help_title": "💬 <b>உதவி & கருத்து</b>",
         "help_prompt": "உங்கள் கருத்து, கேள்வி அல்லது உதவி கோரிக்கையை இங்கே நேரடியாக தட்டச்சு செய்து அனுப்பவும்.",
         "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு எங்கள் குழுவிற்காகப் பதிவு செய்யப்பட்டுள்ளது.",
-        "dpdpa_title": "🔒 <b>தனியுரிமை &amp; தரவு (DPDPA 2023)</b>",
+        "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>சேமிக்கப்படும் விவரங்கள்:</b> பெயர், விருப்ப மொழி, பிறந்த தேதி, பகுதி/நகரம், ராசி மற்றும் நீங்கள் அனுப்பும் கருத்துகள்.\n"
+            "• <b>சேமிக்கப்படும் விவரங்கள்:</b> பெயர், விருப்ப மொழி, பிறந்த தேதி, பகுதி/நகரம், ராசி, தங்கம்/வானிலை விருப்பங்கள் மற்றும் நீங்கள் அனுப்பும் கருத்துகள்.\n"
             "• <b>நோக்கம்:</b> காலை 04:30 AM IST AURA செய்தியைத் தனிப்பயனாக்கவும் உதவி வழங்கவும்.\n"
             "• <b>உங்கள் உரிமை:</b> சுயவிவரத்தில் விவரங்களை மாற்றலாம்; <b>என் தரவை நீக்கு</b> அல்லது /delete_data மூலம் நிரந்தரமாக நீக்கலாம்."
         ),
@@ -355,6 +379,9 @@ WELCOME_COPY = {
         "lbl_dob": "जन्म तिथि",
         "lbl_loc": "क्षेत्र / शहर",
         "lbl_rasi": "राशि",
+        "lbl_gold_weather": "सोना &amp; मौसम",
+        "lbl_gold_silver_toggle": "सोना व चांदी भाव",
+        "lbl_weather_toggle": "मौसम",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 आज का कार्ड अभी भेजें",
         "btn_profile": "👤 प्रोफ़ाइल",
@@ -371,6 +398,15 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 भाषा बदलें",
         "btn_edit_loc": "📍 क्षेत्र / शहर बदलें",
         "btn_edit_rasi": "✨ राशि बदलें",
+        "btn_gold_weather": "🟡🌦 सोना & मौसम ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>सोना &amp; मौसम ON/OFF</b>",
+        "gw_menu_desc": "चुनें कि आपके दैनिक कार्ड पर कौन-से अनुभाग दिखें:",
+        "btn_toggle_gold_on": "🟡⚪️ सोना व चांदी भाव: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ सोना व चांदी भाव: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 मौसम: ON ✅",
+        "btn_toggle_weather_off": "🌦 मौसम: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>आपकी प्रोफ़ाइल व प्राथमिकताएं</b>",
         "other_title": "📣 <b>अन्य सेवाएं</b>",
         "other_body": "• दैनिक पंचांग, राशि, सोना भाव / चांदी भाव और स्थानीय मौसम जानकारी।",
@@ -379,7 +415,7 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और हमारी टीम के लिए दर्ज कर लिया गया है।",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>संग्रहीत विवरण:</b> नाम, भाषा, जन्म तिथि, क्षेत्र/शहर, राशि और आपके सहायता संदेश।\n"
+            "• <b>संग्रहीत विवरण:</b> नाम, भाषा, जन्म तिथि, क्षेत्र/शहर, राशि, सोना/मौसम प्राथमिकताएं और आपके सहायता संदेश।\n"
             "• <b>उद्देश्य:</b> प्रातः 04:30 AM IST AURA संदेश को व्यक्तिगत बनाने और सहायता के लिए।\n"
             "• <b>आपके अधिकार:</b> प्रोफ़ाइल में विवरण बदलें या <b>मेरा डेटा हटाएं</b> / /delete_data से स्थायी रूप से हटाएं।"
         ),
@@ -416,6 +452,9 @@ WELCOME_COPY = {
         "lbl_dob": "పుట్టిన తేదీ",
         "lbl_loc": "ప్రాంతం / నగరం",
         "lbl_rasi": "రాశి",
+        "lbl_gold_weather": "బంగారం &amp; వాతావరణం",
+        "lbl_gold_silver_toggle": "బంగారం &amp; వెండి ధర",
+        "lbl_weather_toggle": "వాతావరణం",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 నేటి కార్డ్ ఇప్పుడే పంపండి",
         "btn_profile": "👤 ప్రొఫైల్",
@@ -432,15 +471,24 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 భాష మార్చండి",
         "btn_edit_loc": "📍 ప్రాంతం / నగరం మార్చండి",
         "btn_edit_rasi": "✨ రాశి మార్చండి",
+        "btn_gold_weather": "🟡🌦 బంగారం & వాతావరణం ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>బంగారం &amp; వాతావరణం ON/OFF</b>",
+        "gw_menu_desc": "మీ రోజువారీ కార్డ్‌లో ఏ విభాగాలు కనిపించాలో ఎంచుకోండి:",
+        "btn_toggle_gold_on": "🟡⚪️ బంగారం & వెండి ధర: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ బంగారం & వెండి ధర: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 వాతావరణం: ON ✅",
+        "btn_toggle_weather_off": "🌦 వాతావరణం: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>మీ ప్రొఫైల్ &amp; ప్రాధాన్యతలు</b>",
         "other_title": "📣 <b>ఇతర సేవలు</b>",
         "other_body": "• రోజువారీ పంచాంగం, రాశి, బంగారం ధర / వెండి ధర &amp; స్థానిక వాతావరణ సమాచారం.",
-        "help_title": "💬 <b>సహాయం &amp; అభిప్రాయం</b>",
+        "help_title": "💬 <b>సహాయం & అభిప్రాయం</b>",
         "help_prompt": "మీ అభిప్రాయం, ప్రశ్న లేదా సహాయ అభ్యర్థనను ఇక్కడే చాట్‌లో టైప్ చేసి పంపండి.",
         "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు మా బృందం కోసం నమోదు చేయబడింది.",
-        "dpdpa_title": "🔒 <b>గోప్యత &amp; డేటా (DPDPA 2023)</b>",
+        "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>నిల్వ చేసే వివరాలు:</b> పేరు, భాష, పుట్టిన తేదీ, ప్రాంతం/నగరం, రాశి మరియు మీ సహాయ సందేశాలు.\n"
+            "• <b>నిల్వ చేసే వివరాలు:</b> పేరు, భాష, పుట్టిన తేదీ, ప్రాంతం/నగరం, రాశి, బంగారం/వాతావరణ ప్రాధాన్యతలు మరియు మీ సహాయ సందేశాలు.\n"
             "• <b>ఉద్దేశం:</b> ఉదయం 04:30 AM IST AURA సందేశాన్ని వ్యక్తిగతీకరించడానికి మరియు సహాయం కోసం.\n"
             "• <b>మీ హక్కులు:</b> ప్రొఫైల్‌లో మార్చవచ్చు లేదా <b>నా డేటా తొలగించండి</b> / /delete_data ద్వారా శాశ్వతంగా తొలగించవచ్చు."
         ),
@@ -477,6 +525,9 @@ WELCOME_COPY = {
         "lbl_dob": "ಜನ್ಮ ದಿನಾಂಕ",
         "lbl_loc": "ಪ್ರದೇಶ / ನಗರ",
         "lbl_rasi": "ರಾಶಿ",
+        "lbl_gold_weather": "ಚಿನ್ನ &amp; ಹವಾಮಾನ",
+        "lbl_gold_silver_toggle": "ಚಿನ್ನ &amp; ಬೆಳ್ಳಿ ದರ",
+        "lbl_weather_toggle": "ಹವಾಮಾನ",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 ಇಂದಿನ ಕಾರ್ಡ್ ಈಗ ಕಳುಹಿಸಿ",
         "btn_profile": "👤 ಪ್ರೊಫೈಲ್",
@@ -493,6 +544,15 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 ಭಾಷೆ ಬದಲಿಸಿ",
         "btn_edit_loc": "📍 ಪ್ರದೇಶ / ನಗರ ಬದಲಿಸಿ",
         "btn_edit_rasi": "✨ ರಾಶಿ ಬದಲಿಸಿ",
+        "btn_gold_weather": "🟡🌦 ಚಿನ್ನ & ಹವಾಮಾನ ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>ಚಿನ್ನ &amp; ಹವಾಮಾನ ON/OFF</b>",
+        "gw_menu_desc": "ನಿಮ್ಮ ದೈನಂದಿನ ಕಾರ್ಡ್‌ನಲ್ಲಿ ಯಾವ ವಿಭಾಗಗಳು ಕಾಣಿಸಬೇಕು ಎಂಬುದನ್ನು ಆಯ್ಕೆಮಾಡಿ:",
+        "btn_toggle_gold_on": "🟡⚪️ ಚಿನ್ನ & ಬೆಳ್ಳಿ ದರ: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ ಚಿನ್ನ & ಬೆಳ್ಳಿ ದರ: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 ಹವಾಮಾನ: ON ✅",
+        "btn_toggle_weather_off": "🌦 ಹವಾಮಾನ: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಆದ್ಯತೆಗಳು</b>",
         "other_title": "📣 <b>ಇತರೆ ಸೇವೆಗಳು</b>",
         "other_body": "• ದೈನಂದಿನ ಪಂಚಾಂಗ, ರಾಶಿ, ಚಿನ್ನ ದರ / ಬೆಳ್ಳಿ ದರ ಮತ್ತು ಸ್ಥಳೀಯ ಹವಾಮಾನ ಮಾಹಿತಿ.",
@@ -501,7 +561,7 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕಾಗಿ ದಾಖಲಿಸಲಾಗಿದೆ.",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>ಉಳಿಸಲಾದ ಮಾಹಿತಿ:</b> ಹೆಸರು, ಭಾಷೆ, ಜನ್ಮ ದಿನಾಂಕ, ಪ್ರದೇಶ/ನಗರ, ರಾಶಿ ಮತ್ತು ನಿಮ್ಮ ಬೆಂಬಲ ಸಂದೇಶಗಳು.\n"
+            "• <b>ಉಳಿಸಲಾದ ಮಾಹಿತಿ:</b> ಹೆಸರು, ಭಾಷೆ, ಜನ್ಮ ದಿನಾಂಕ, ಪ್ರದೇಶ/ನಗರ, ರಾಶಿ, ಚಿನ್ನ/ಹವಾಮಾನ ಆದ್ಯತೆಗಳು ಮತ್ತು ನಿಮ್ಮ ಬೆಂಬಲ ಸಂದೇಶಗಳು.\n"
             "• <b>ಉದ್ದೇಶ:</b> ಬೆಳಿಗ್ಗೆ 04:30 AM IST AURA ಕಾರ್ಡ್ ವೈಯಕ್ತೀಕರಣ ಮತ್ತು ಬೆಂಬಲಕ್ಕಾಗಿ.\n"
             "• <b>ನಿಮ್ಮ ಹಕ್ಕುಗಳು:</b> ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ ಬದಲಿಸಿ ಅಥವಾ <b>ನನ್ನ ಡೇಟಾ ಅಳಿಸಿ</b> / /delete_data ಮೂಲಕ ಶಾಶ್ವతంగా ಅಳಿಸಿ."
         ),
@@ -538,6 +598,9 @@ WELCOME_COPY = {
         "lbl_dob": "ജനനത്തീയതി",
         "lbl_loc": "പ്രദേശം / നഗരം",
         "lbl_rasi": "രാശി",
+        "lbl_gold_weather": "സ്വർണ്ണം &amp; കാലാവസ്ഥ",
+        "lbl_gold_silver_toggle": "സ്വർണ്ണ &amp; വെള്ളി നിരക്ക്",
+        "lbl_weather_toggle": "കാലാവസ്ഥ",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 ഇന്നത്തെ കാർഡ് ഇപ്പോൾ അയയ്ക്കുക",
         "btn_profile": "👤 പ്രൊഫൈൽ",
@@ -554,6 +617,15 @@ WELCOME_COPY = {
         "btn_edit_lang": "🌐 ഭാഷ മാറ്റുക",
         "btn_edit_loc": "📍 പ്രദേശം / നഗരം മാറ്റുക",
         "btn_edit_rasi": "✨ രാശി മാറ്റുക",
+        "btn_gold_weather": "🟡🌦 സ്വർണ്ണം & കാലാവസ്ഥ ON/OFF",
+        "gw_menu_title": "🟡🌦 <b>സ്വർണ്ണം &amp; കാലാവസ്ഥ ON/OFF</b>",
+        "gw_menu_desc": "നിങ്ങളുടെ ദൈനംദിന കാർഡിൽ ഏതൊക്കെ വിഭാഗങ്ങൾ കാണണമെന്ന് തിരഞ്ഞെടുക്കുക:",
+        "btn_toggle_gold_on": "🟡⚪️ സ്വർണ്ണ & വെള്ളി നിരക്ക്: ON ✅",
+        "btn_toggle_gold_off": "🟡⚪️ സ്വർണ്ണ & വെള്ളി നിരക്ക്: OFF ⛔",
+        "btn_toggle_weather_on": "🌦 കാലാവസ്ഥ: ON ✅",
+        "btn_toggle_weather_off": "🌦 കാലാവസ്ഥ: OFF ⛔",
+        "status_on": "ON",
+        "status_off": "OFF",
         "profile_title": "👤 <b>നിങ്ങളുടെ പ്രൊഫൈലും മുൻഗണനകളും</b>",
         "other_title": "📣 <b>മറ്റ് സേവനങ്ങൾ</b>",
         "other_body": "• ദൈനംദിന പഞ്ചാംഗം, രാശി, സ്വർണ്ണ നിരക്ക് / വെള്ളി നിരക്ക് &amp; പ്രാദേശിക കാലാവസ്ഥ വിവരങ്ങൾ.",
@@ -562,7 +634,7 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും ഞങ്ങളുടെ ടീമിനായി രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.",
         "dpdpa_title": "🔒 <b>സ്വകാര്യത &amp; ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>സൂക്ഷിക്കുന്ന വിവരങ്ങൾ:</b> പേര്, ഭാഷ, ജനനത്തീയതി, പ്രദേശം/നഗരം, രാശി, നിങ്ങളുടെ സഹായ സന്ദേശങ്ങൾ.\n"
+            "• <b>സൂക്ഷിക്കുന്ന വിവരങ്ങൾ:</b> പേര്, ഭാഷ, ജനനത്തീയതി, പ്രദേശം/നഗരം, രാശി, സ്വർണ്ണം/കാലാവസ്ഥ മുൻഗണനകൾ, നിങ്ങളുടെ സഹായ സന്ദേശങ്ങൾ.\n"
             "• <b>ഉദ്ദേശ്യം:</b> രാവിലെ 04:30 AM IST AURA കാർഡ് വ്യക്തിഗതമാക്കുന്നതിനും സഹായത്തിനും.\n"
             "• <b>നിങ്ങളുടെ അവകാശങ്ങൾ:</b> പ്രൊഫൈലിൽ മാറ്റാം അല്ലെങ്കിൽ <b>എന്റെ ഡാറ്റ നീക്കം ചെയ്യുക</b> / /delete_data വഴി പൂർണ്ണമായി നീക്കം ചെയ്യാം."
         ),
@@ -589,6 +661,8 @@ EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("locality", "TEXT"),
     ("city", "TEXT"),
     ("rasi", "VARCHAR(32)"),
+    ("show_gold_silver", "BOOLEAN DEFAULT TRUE"),
+    ("show_weather", "BOOLEAN DEFAULT TRUE"),
     ("frequency", "SMALLINT DEFAULT 1"),
     ("is_active", "BOOLEAN DEFAULT TRUE"),
     ("consent_given_at", "TIMESTAMPTZ DEFAULT NOW()"),
@@ -648,6 +722,21 @@ def normalize_city_key(raw_city: Optional[str]) -> str:
     city_part = raw_city.split(",")[-1].strip().lower() if raw_city else "chennai"
     cleaned = re.sub(r"[^a-z0-9]+", "_", city_part).strip("_")
     return cleaned or "chennai"
+
+
+def _parse_bool_flag(val, default: bool = True) -> bool:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    s = str(val).strip().lower()
+    if s in ("true", "t", "1", "yes", "y", "on"):
+        return True
+    if s in ("false", "f", "0", "no", "n", "off"):
+        return False
+    return default
 
 
 def resolve_deity_image_path(target_date: Optional[date] = None) -> Optional[Path]:
@@ -741,6 +830,8 @@ async def ensure_subscribers_schema() -> None:
             locality TEXT,
             city TEXT,
             rasi VARCHAR(32),
+            show_gold_silver BOOLEAN DEFAULT TRUE,
+            show_weather BOOLEAN DEFAULT TRUE,
             frequency SMALLINT DEFAULT 1,
             is_active BOOLEAN DEFAULT TRUE,
             consent_given_at TIMESTAMPTZ DEFAULT NOW(),
@@ -809,6 +900,8 @@ async def _execute_dynamic_subscriber_upsert(
     locality: str,
     city_part: str,
     rasi: str,
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
 ) -> None:
     candidate_values = {
         "telegram_id": telegram_id,
@@ -819,6 +912,8 @@ async def _execute_dynamic_subscriber_upsert(
         "locality": locality,
         "city": city_part,
         "rasi": rasi,
+        "show_gold_silver": show_gold_silver,
+        "show_weather": show_weather,
         "frequency": 1,
         "is_active": True,
     }
@@ -869,6 +964,8 @@ async def upsert_subscriber_profile(
     dob: str,
     locality: str,
     rasi: str,
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
 ) -> None:
     city_part = locality.split(",")[-1].strip() if "," in locality else locality.strip()
     pool = await get_db_pool()
@@ -886,6 +983,8 @@ async def upsert_subscriber_profile(
                 locality,
                 city_part,
                 rasi,
+                show_gold_silver=show_gold_silver,
+                show_weather=show_weather,
             )
         except asyncpg.exceptions.UndefinedColumnError as col_err:
             logger.warning("UndefinedColumnError on upsert (%s); refreshing column map and retrying.", col_err)
@@ -901,19 +1000,22 @@ async def upsert_subscriber_profile(
                 locality,
                 city_part,
                 rasi,
+                show_gold_silver=show_gold_silver,
+                show_weather=show_weather,
             )
 
 
-async def update_single_field(telegram_id: int, field: str, value: str) -> None:
+async def update_single_field(telegram_id: int, field: str, value: object) -> None:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         cols = await _reconcile_subscribers_columns(conn, force_refresh=False)
 
         updates: dict[str, object] = {}
         if field == "locality":
-            city_part = value.split(",")[-1].strip() if "," in value else value.strip()
+            str_val = str(value)
+            city_part = str_val.split(",")[-1].strip() if "," in str_val else str_val.strip()
             if "locality" in cols:
-                updates["locality"] = value
+                updates["locality"] = str_val
             if "city" in cols:
                 updates["city"] = city_part
         elif field in cols:
@@ -1170,13 +1272,22 @@ async def deliver_card_to_chat(
     cache: dict,
     context: Optional[ContextTypes.DEFAULT_TYPE] = None,
     delete_triggered_message_id: Optional[int] = None,
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
 ) -> None:
     """Delivers the daily card with deity image, clears older cards, and tracks the new card."""
-    message_text = _build_card_message_from_cache(cache, lang, rasi, city, target_date)
+    message_text = _build_card_message_from_cache(
+        cache,
+        lang,
+        rasi,
+        city,
+        target_date,
+        show_gold_silver=show_gold_silver,
+        show_weather=show_weather,
+    )
     reply_markup = build_daily_action_keyboard(telegram_id, lang, str(target_date))
     deity_path = resolve_deity_image_path(target_date)
 
-    # Clear older cards first so the chat stays clean with the latest card
     await clear_previous_cards(bot, chat_id=chat_id, keep_msg_id=None, context=context)
 
     if delete_triggered_message_id:
@@ -1392,6 +1503,38 @@ def build_rasi_keyboard(lang: str = "en", prefix: str = "rasi", include_back: bo
     return InlineKeyboardMarkup(rows)
 
 
+def build_gold_weather_menu(
+    lang: str,
+    show_gold_silver: bool,
+    show_weather: bool,
+) -> tuple[str, InlineKeyboardMarkup]:
+    c = copy_for(lang)
+    hdr = get_card_header(lang)
+    gold_state = c["status_on"] if show_gold_silver else c["status_off"]
+    weather_state = c["status_on"] if show_weather else c["status_off"]
+
+    text = (
+        f"{hdr}"
+        f"{c['gw_menu_title']}\n\n"
+        f"{c['gw_menu_desc']}\n\n"
+        f"• <b>{c['lbl_gold_silver_toggle']}:</b> {gold_state}\n"
+        f"• <b>{c['lbl_weather_toggle']}:</b> {weather_state}"
+    )
+
+    gold_btn_text = c["btn_toggle_gold_on"] if show_gold_silver else c["btn_toggle_gold_off"]
+    weather_btn_text = c["btn_toggle_weather_on"] if show_weather else c["btn_toggle_weather_off"]
+
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(gold_btn_text, callback_data="toggle_gw:gold")],
+            [InlineKeyboardButton(weather_btn_text, callback_data="toggle_gw:weather")],
+            [InlineKeyboardButton(c["back_profile"], callback_data="back:profile")],
+            [InlineKeyboardButton(c["back_card"], callback_data="back:card")],
+        ]
+    )
+    return text, kb
+
+
 def build_daily_action_keyboard(telegram_id: int, lang: str, edition_date: str) -> InlineKeyboardMarkup:
     c = copy_for(lang)
     pay_url = f"{UPI_GATEWAY_CHECKOUT_URL}?uid={telegram_id}&ref={edition_date}"
@@ -1584,6 +1727,8 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             dob=dob,
             locality=locality,
             rasi=rasi_code,
+            show_gold_silver=_parse_bool_flag(context.user_data.get("show_gold_silver"), True),
+            show_weather=_parse_bool_flag(context.user_data.get("show_weather"), True),
         )
 
         if query.message:
@@ -1621,7 +1766,8 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 
 # ---------------------------------------------------------------------------
-# Merged Profile & Preferences, Other Services, In-Telegram Feedback & DPDPA
+# Merged Profile & Preferences, Gold & Weather Toggle, Other Services,
+# In-Telegram Feedback & DPDPA
 # ---------------------------------------------------------------------------
 async def _get_user_lang_and_row(telegram_id: int, fallback_lang: str = "en"):
     sub_dict = {}
@@ -1637,6 +1783,21 @@ async def _get_user_lang_and_row(telegram_id: int, fallback_lang: str = "en"):
     return lang, sub_dict
 
 
+def _resolve_gold_weather_flags(sub: dict, context: Optional[ContextTypes.DEFAULT_TYPE] = None) -> tuple[bool, bool]:
+    ud = context.user_data if context is not None else {}
+    if "show_gold_silver" in sub and sub["show_gold_silver"] is not None:
+        show_gold = _parse_bool_flag(sub["show_gold_silver"], True)
+    else:
+        show_gold = _parse_bool_flag(ud.get("show_gold_silver"), True)
+
+    if "show_weather" in sub and sub["show_weather"] is not None:
+        show_weather = _parse_bool_flag(sub["show_weather"], True)
+    else:
+        show_weather = _parse_bool_flag(ud.get("show_weather"), True)
+
+    return show_gold, show_weather
+
+
 async def _refresh_card_after_profile_change(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -1644,7 +1805,7 @@ async def _refresh_card_after_profile_change(
     ephemeral_msg_ids: Optional[list[Optional[int]]] = None,
 ) -> None:
     """Re-delivers the card (and clears old cards + transient confirmation trails)
-    when profile fields (Language, Locality/City, Rasi, Name, or DOB) change."""
+    when profile fields or Gold/Weather preferences change."""
     today_ist = datetime.now(IST).date()
     sub = {}
     rows = []
@@ -1668,6 +1829,7 @@ async def _refresh_card_after_profile_change(
     rasi = (sub.get("rasi") or context.user_data.get("rasi") or "mesham").lower()
     raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
     city = normalize_city_key(raw_loc)
+    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
 
     chat_id = update.effective_chat.id if update.effective_chat else telegram_id
@@ -1681,13 +1843,14 @@ async def _refresh_card_after_profile_change(
         target_date=today_ist,
         cache=cache,
         context=context,
+        show_gold_silver=show_gold,
+        show_weather=show_weather,
     )
     context.user_data["profile_dirty"] = False
 
     if POST_EDIT_CONFIRM_DELAY_SEC > 0:
         await asyncio.sleep(POST_EDIT_CONFIRM_DELAY_SEC)
 
-    # Remove transient ✅ Updated / edit prompt trail once the new card arrives
     await cleanup_ephemeral_edit_messages(
         bot=context.bot,
         chat_id=chat_id,
@@ -1724,6 +1887,11 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
         )
         rasi_code = sub.get("rasi") or "mesham"
         rasi_display = get_rasi_display(rasi_code, lang)
+        show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
+        gw_summary = (
+            f"{c['lbl_gold_silver_toggle']}: {c['status_on'] if show_gold else c['status_off']} | "
+            f"{c['lbl_weather_toggle']}: {c['status_on'] if show_weather else c['status_off']}"
+        )
 
         text = (
             f"{hdr}"
@@ -1732,7 +1900,8 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
             f"• <b>{c['lbl_dob']}:</b> {dob_val}\n"
             f"• <b>{c['lbl_lang']}:</b> {lang_label}\n"
             f"• <b>{c['lbl_loc']}:</b> {loc_val}\n"
-            f"• <b>{c['lbl_rasi']}:</b> {rasi_display}"
+            f"• <b>{c['lbl_rasi']}:</b> {rasi_display}\n"
+            f"• <b>{c['lbl_gold_weather']}:</b> {gw_summary}"
         )
         kb = InlineKeyboardMarkup(
             [
@@ -1748,6 +1917,9 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
                     InlineKeyboardButton(c["btn_edit_rasi"], callback_data="editfield:rasi"),
                 ],
                 [
+                    InlineKeyboardButton(c["btn_gold_weather"], callback_data="panel:gold_weather"),
+                ],
+                [
                     InlineKeyboardButton(c["btn_privacy"], callback_data="panel:dpdpa"),
                     InlineKeyboardButton(c["btn_delete"], callback_data="action:confirm_delete"),
                 ],
@@ -1756,10 +1928,75 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
                 ],
             ]
         )
-        # Keep the card visible in chat instead of deleting it when opening Profile
         await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
     except Exception as exc:
         logger.exception("Error in open_profile_panel: %s", exc)
+
+
+async def open_gold_weather_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    if query:
+        await query.answer()
+    context.user_data.pop("editing_field", None)
+    context.user_data.pop("awaiting_feedback", None)
+
+    telegram_id = query.from_user.id if query else update.effective_user.id
+    lang, sub = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
+    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
+
+    text, kb = build_gold_weather_menu(lang, show_gold, show_weather)
+    await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
+
+
+async def toggle_gold_weather_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    if not query or not query.data or ":" not in query.data:
+        return
+    await query.answer()
+
+    target = query.data.split(":", 1)[1]
+    telegram_id = query.from_user.id if query else update.effective_user.id
+    chat_id = query.message.chat_id if query and query.message else update.effective_chat.id
+
+    lang, sub = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
+    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
+    c = copy_for(lang)
+    hdr = get_card_header(lang)
+
+    if target == "gold":
+        new_gold = not show_gold
+        show_gold = new_gold
+        context.user_data["show_gold_silver"] = new_gold
+        await update_single_field(telegram_id, "show_gold_silver", new_gold)
+        status_label = f"{c['lbl_gold_silver_toggle']} → {c['status_on'] if new_gold else c['status_off']}"
+    elif target == "weather":
+        new_weather = not show_weather
+        show_weather = new_weather
+        context.user_data["show_weather"] = new_weather
+        await update_single_field(telegram_id, "show_weather", new_weather)
+        status_label = f"{c['lbl_weather_toggle']} → {c['status_on'] if new_weather else c['status_off']}"
+    else:
+        return
+
+    context.user_data["profile_dirty"] = True
+
+    # Refresh the toggle sub-menu in-place so the user sees the updated ON/OFF state immediately
+    menu_text, menu_kb = build_gold_weather_menu(lang, show_gold, show_weather)
+    await safe_edit_or_reply(update, context, menu_text, reply_markup=menu_kb, preserve_source_message=True)
+
+    confirm_msg = await context.bot.send_message(
+        chat_id=chat_id,
+        text=f"{hdr}{c['saved_msg'].format(val=status_label)}",
+        parse_mode=ParseMode.HTML,
+    )
+    track_ephemeral_edit_msg(context, confirm_msg.message_id)
+
+    await _refresh_card_after_profile_change(
+        update,
+        context,
+        telegram_id,
+        ephemeral_msg_ids=[confirm_msg.message_id],
+    )
 
 
 async def open_other_services_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -1779,7 +2016,6 @@ async def open_other_services_panel(update: Update, context: ContextTypes.DEFAUL
     kb = InlineKeyboardMarkup(
         [[InlineKeyboardButton(c["back_card"], callback_data="back:card")]]
     )
-    # Keep the card visible in chat instead of deleting it when opening Other Services
     await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
 
 
@@ -1798,7 +2034,6 @@ async def open_help_feedback_panel(update: Update, context: ContextTypes.DEFAULT
 
     text = f"{hdr}{c['help_title']}\n\n{c['help_prompt']}"
     kb = InlineKeyboardMarkup([[InlineKeyboardButton(c["back_card"], callback_data="back:card")]])
-    # Keep the card visible in chat instead of deleting it when opening Help & Feedback
     await safe_edit_or_reply(update, context, text, reply_markup=kb, preserve_source_message=True)
     return FEEDBACK_TEXT
 
@@ -1983,7 +2218,6 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
     c = copy_for(lang_out)
     hdr = get_card_header(lang_out)
 
-    # Screenshot 2 style: transient confirmation with NO action buttons underneath
     confirm_msg_id = await safe_edit_or_reply(
         update,
         context,
@@ -2051,7 +2285,6 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
     context.user_data["profile_dirty"] = True
     context.user_data.pop("editing_field", None)
 
-    # Screenshot 2 style: transient confirmation with NO action buttons underneath
     confirm_msg = await update.message.reply_text(
         f"{hdr}{c['saved_msg'].format(val=clean_val)}",
         parse_mode=ParseMode.HTML,
@@ -2059,7 +2292,6 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
     )
     track_ephemeral_edit_msg(context, confirm_msg.message_id)
 
-    # Name, DOB, Locality, Language, and Rasi all trigger card refresh and clear ephemeral trail
     await _refresh_card_after_profile_change(
         update,
         context,
@@ -2105,8 +2337,6 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
                 except Exception:
                     pass
         else:
-            # Read-only navigation: delete only the sub-menu/panel message and leave
-            # the existing daily card untouched without re-querying or regenerating.
             if chat_id:
                 await cleanup_ephemeral_edit_messages(context.bot, chat_id=chat_id, context=context)
             if current_msg_id and chat_id:
@@ -2169,6 +2399,8 @@ def _build_card_message_from_cache(
     rasi: str,
     city: str,
     today_ist: date,
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
 ) -> str:
     wow = get_wow_label(lang)
     quote = get_quote_label(lang)
@@ -2198,15 +2430,14 @@ def _build_card_message_from_cache(
         "✨ <b>WoW [Words of Wisdom]:</b>", f"🌟 <b>{quote}:</b>"
     )
 
-    return (
-        f"{hdr}"
-        f"{deity_block}\n\n"
-        f"{wow_block}\n\n"
-        f"{ausp_block}\n\n"
-        f"{gold_block}\n\n"
-        f"{weather_block}\n\n"
-        f"{quote_block}"
-    )
+    sections = [deity_block, wow_block, ausp_block]
+    if show_gold_silver:
+        sections.append(gold_block)
+    if show_weather:
+        sections.append(weather_block)
+    sections.append(quote_block)
+
+    return f"{hdr}" + "\n\n".join(sections)
 
 
 async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2243,12 +2474,21 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
     rasi = (sub.get("rasi") or "mesham").lower()
     raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
     city = normalize_city_key(raw_loc)
+    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
     context.user_data["lang"] = lang
     context.user_data["rasi"] = rasi
     context.user_data["locality"] = raw_loc
 
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
-    message_text = _build_card_message_from_cache(cache, lang, rasi, city, today_ist)
+    message_text = _build_card_message_from_cache(
+        cache,
+        lang,
+        rasi,
+        city,
+        today_ist,
+        show_gold_silver=show_gold,
+        show_weather=show_weather,
+    )
 
     await send_card_with_deity_image(
         update,
@@ -2310,6 +2550,7 @@ async def scheduled_0430_ist_card_job(context: ContextTypes.DEFAULT_TYPE) -> Non
             rasi = (sub.get("rasi") or "mesham").lower()
             raw_loc = sub.get("locality") or sub.get("city") or "chennai"
             city = normalize_city_key(raw_loc)
+            show_gold, show_weather = _resolve_gold_weather_flags(sub, None)
 
             await deliver_card_to_chat(
                 bot=context.bot,
@@ -2320,6 +2561,8 @@ async def scheduled_0430_ist_card_job(context: ContextTypes.DEFAULT_TYPE) -> Non
                 city=city,
                 target_date=today_ist,
                 cache=cache,
+                show_gold_silver=show_gold,
+                show_weather=show_weather,
             )
         except Exception as exc:
             logger.warning("Failed to deliver 04:30 AM IST card to uid=%s: %s", telegram_id, exc)
@@ -2384,9 +2627,18 @@ async def translate_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     rasi = (sub.get("rasi") or "mesham").lower()
     raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
     city = normalize_city_key(raw_loc)
+    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
 
-    en_text = _build_card_message_from_cache(cache, "en", rasi, city, edition_date)
+    en_text = _build_card_message_from_cache(
+        cache,
+        "en",
+        rasi,
+        city,
+        edition_date,
+        show_gold_silver=show_gold,
+        show_weather=show_weather,
+    )
     close_kb = InlineKeyboardMarkup(
         [[InlineKeyboardButton("❌ Close Translation", callback_data="close_translation")]]
     )
@@ -2524,6 +2776,8 @@ def build_application() -> Application:
 
     # Priority group=-1 ensures panel/action buttons always respond even mid-conversation
     app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^(panel|menu):(profile|settings)$"), group=-1)
+    app.add_handler(CallbackQueryHandler(open_gold_weather_panel, pattern=r"^panel:gold_weather$"), group=-1)
+    app.add_handler(CallbackQueryHandler(toggle_gold_weather_callback, pattern=r"^toggle_gw:(gold|weather)$"), group=-1)
     app.add_handler(CallbackQueryHandler(open_other_services_panel, pattern=r"^menu:other_services$"), group=-1)
     app.add_handler(CallbackQueryHandler(open_help_feedback_panel, pattern=r"^menu:help_feedback$"), group=-1)
     app.add_handler(CallbackQueryHandler(open_dpdpa_panel, pattern=r"^panel:dpdpa$"), group=-1)
