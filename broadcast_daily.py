@@ -1,4 +1,4 @@
-# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization
+# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization & Gold/Weather Toggles
 import os
 import re
 import json
@@ -21,7 +21,14 @@ IST = timezone(timedelta(hours=5, minutes=30))
 TELEGRAM_API_BASE = f"https://api.telegram.org/bot{BOT_TOKEN}"
 BATCH_CONCURRENCY = 25
 
-AURA_HEADER = "ॐ AURA | Daily Morning Grace &amp; Divine Blessings ॐ"
+AURA_HEADERS = {
+    "en": "ॐ AURA | Daily Morning Grace &amp; Divine Blessings ॐ",
+    "ta": "ॐ AURA | காலை அருளும் தெய்வீக ஆசீர்வாதங்களும் ॐ",
+    "hi": "ॐ AURA | प्रातः की कृपा और दिव्य आशीर्वाद ॐ",
+    "te": "ॐ AURA | ఉదయ కృప మరియు దివ్య ఆశీర్వాదాలు ॐ",
+    "kn": "ॐ AURA | ಮುಂಜಾನೆಯ ಕೃಪೆ ಮತ್ತು ದಿವ್ಯ ಆಶೀರ್ವಾದಗಳು ॐ",
+    "ml": "ॐ AURA | പ്രഭാത കൃപയും ദിവ്യ അനുഗ്രഹങ്ങളും ॐ",
+}
 DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━━━━━"
 
 SHORT_DISCLAIMER = (
@@ -226,6 +233,10 @@ def lbl(lang: str) -> dict:
     return CARD_LABELS.get(lang) or CARD_LABELS["en"]
 
 
+def get_aura_header(lang: str) -> str:
+    return AURA_HEADERS.get(lang) or AURA_HEADERS["en"]
+
+
 def normalize_city_key(raw_loc: str) -> str:
     city_part = raw_loc.split(",")[-1].strip().lower() if raw_loc else "chennai"
     cleaned = re.sub(r"[^a-z0-9]+", "_", city_part).strip("_")
@@ -242,6 +253,21 @@ def parse_payload(raw_payload) -> dict:
         except Exception:
             return {}
     return {}
+
+
+def _parse_bool_flag(val, default: bool = True) -> bool:
+    if val is None:
+        return default
+    if isinstance(val, bool):
+        return val
+    if isinstance(val, (int, float)):
+        return bool(val)
+    s = str(val).strip().lower()
+    if s in ("true", "t", "1", "yes", "y", "on"):
+        return True
+    if s in ("false", "f", "0", "no", "n", "off"):
+        return False
+    return default
 
 
 def build_inline_keyboard_dict(edition_date: str, telegram_id: int, lang: str) -> dict:
@@ -272,11 +298,16 @@ def render_message(
     quote_payload: dict,
     lang: str,
     edition_date: str,
+    display_date: str = "",
+    show_gold_silver: bool = True,
+    show_weather: bool = True,
 ) -> str:
     L = lbl(lang)
     wow = L["wow"]
     quote = L["quote"]
     defaults = LOCALIZED_FALLBACK_BLOCKS.get(lang) or LOCALIZED_FALLBACK_BLOCKS["en"]
+    hdr = get_aura_header(lang)
+    fallback_date_str = display_date or edition_date
 
     deity_block = deity_payload.get(lang) or defaults["deity"]
 
@@ -286,7 +317,7 @@ def render_message(
     raw_ausp = ausp_payload.get(lang) or defaults["ausp"]
     ausp_block = raw_ausp.replace("⏳ <b>Auspicious Timing", "⏰ <b>Auspicious Timing")
 
-    gold_block = gold_payload.get(lang) or defaults["gold"].format(date=edition_date)
+    gold_block = gold_payload.get(lang) or defaults["gold"].format(date=fallback_date_str)
     weather_block = weather_payload.get(lang) or defaults["weather"]
 
     raw_quote = quote_payload.get(lang) or defaults["quote"]
@@ -295,14 +326,16 @@ def render_message(
     )
 
     blocks = [
-        f"<b>{AURA_HEADER}</b>\n{DIVIDER}",
+        f"<b>{hdr}</b>\n{DIVIDER}",
         deity_block,
         wow_block,
         ausp_block,
-        gold_block,
-        weather_block,
-        quote_block,
     ]
+    if show_gold_silver:
+        blocks.append(gold_block)
+    if show_weather:
+        blocks.append(weather_block)
+    blocks.append(quote_block)
 
     max_len = 4096 - len(SHORT_DISCLAIMER) - 4
     body = "\n\n".join(blocks)
@@ -327,6 +360,8 @@ async def ensure_subscribers_schema(pool: asyncpg.Pool) -> None:
                 locality TEXT,
                 city TEXT,
                 rasi VARCHAR(32) DEFAULT 'mesham',
+                show_gold_silver BOOLEAN DEFAULT TRUE,
+                show_weather BOOLEAN DEFAULT TRUE,
                 is_active BOOLEAN DEFAULT TRUE,
                 created_at TIMESTAMPTZ DEFAULT NOW(),
                 updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -337,6 +372,8 @@ async def ensure_subscribers_schema(pool: asyncpg.Pool) -> None:
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS locality TEXT;")
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS city TEXT;")
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS rasi VARCHAR(32) DEFAULT 'mesham';")
+        await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS show_gold_silver BOOLEAN DEFAULT TRUE;")
+        await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS show_weather BOOLEAN DEFAULT TRUE;")
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;")
         await conn.execute("ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();")
 
@@ -347,6 +384,7 @@ async def send_to_subscriber(
     sub: asyncpg.Record,
     cache_map: dict,
     edition_date: str,
+    display_date: str,
 ) -> bool:
     uid = sub["telegram_id"]
     lang = (sub["preferred_language"] or "en").lower()
@@ -355,6 +393,8 @@ async def send_to_subscriber(
     raw_loc = (sub["locality"] or sub["city"] or "Chennai").strip()
     city_key = normalize_city_key(raw_loc)
     rasi_key = (sub["rasi"] or "mesham").strip().lower()
+    show_gold_silver = _parse_bool_flag(sub.get("show_gold_silver"), True)
+    show_weather = _parse_bool_flag(sub.get("show_weather"), True)
 
     deity_payload = cache_map.get(("DEITY_DAY", "TODAY"), {})
     rasi_payload = cache_map.get(("RASI", rasi_key), {})
@@ -372,6 +412,9 @@ async def send_to_subscriber(
         quote_payload=quote_payload,
         lang=lang,
         edition_date=edition_date,
+        display_date=display_date,
+        show_gold_silver=show_gold_silver,
+        show_weather=show_weather,
     )
     reply_markup = build_inline_keyboard_dict(edition_date, uid, lang)
 
@@ -415,6 +458,7 @@ async def run_broadcast() -> None:
     now_ist = datetime.now(IST)
     today_ist = now_ist.date()
     edition_date = today_ist.strftime("%Y-%m-%d")
+    display_date = today_ist.strftime("%d %b %Y")
 
     pool = await asyncpg.create_pool(
         DATABASE_URL,
@@ -449,7 +493,11 @@ async def run_broadcast() -> None:
                 logger.warning("daily_shared_cache table not found; broadcasting with localized fallbacks.")
 
             subs = await conn.fetch(
-                "SELECT telegram_id, preferred_language, locality, city, rasi FROM subscribers WHERE is_active = TRUE;"
+                """
+                SELECT telegram_id, preferred_language, locality, city, rasi, show_gold_silver, show_weather
+                FROM subscribers
+                WHERE COALESCE(is_active, TRUE) = TRUE;
+                """
             )
 
         sent = 0
@@ -457,7 +505,7 @@ async def run_broadcast() -> None:
             for i in range(0, len(subs), BATCH_CONCURRENCY):
                 batch = subs[i : i + BATCH_CONCURRENCY]
                 results = await asyncio.gather(
-                    *(send_to_subscriber(session, pool, s, cache_map, edition_date) for s in batch)
+                    *(send_to_subscriber(session, pool, s, cache_map, edition_date, display_date) for s in batch)
                 )
                 sent += sum(1 for ok in results if ok)
                 await asyncio.sleep(1.05)
