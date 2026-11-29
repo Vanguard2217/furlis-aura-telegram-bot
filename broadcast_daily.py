@@ -1,4 +1,4 @@
-# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization & Gold/Weather Toggles
+# broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization, Bold Action Buttons & Gold/Weather Toggles
 import os
 import re
 import json
@@ -228,6 +228,26 @@ LOCALIZED_FALLBACK_BLOCKS = {
     },
 }
 
+_BOLD_UPPER_START = 0x1D5D4
+_BOLD_LOWER_START = 0x1D5EE
+_BOLD_DIGIT_START = 0x1D7EC
+
+
+def bold_btn(label: str) -> str:
+    clean = re.sub(r"</?b>", "", label, flags=re.IGNORECASE)
+    out = []
+    for ch in clean:
+        o = ord(ch)
+        if 65 <= o <= 90:
+            out.append(chr(_BOLD_UPPER_START + (o - 65)))
+        elif 97 <= o <= 122:
+            out.append(chr(_BOLD_LOWER_START + (o - 97)))
+        elif 48 <= o <= 57:
+            out.append(chr(_BOLD_DIGIT_START + (o - 48)))
+        else:
+            out.append(ch)
+    return "".join(out)
+
 
 def lbl(lang: str) -> dict:
     return CARD_LABELS.get(lang) or CARD_LABELS["en"]
@@ -276,16 +296,16 @@ def build_inline_keyboard_dict(edition_date: str, telegram_id: int, lang: str) -
     upi_url = f"{UPI_CHECKOUT_BASE_URL}{sep}uid={telegram_id}&ref={edition_date}"
     rows = [
         [
-            {"text": L["btn_profile"], "callback_data": "panel:profile"},
-            {"text": L["btn_other"], "callback_data": "menu:other_services"},
+            {"text": bold_btn(L["btn_profile"]), "callback_data": "panel:profile"},
+            {"text": bold_btn(L["btn_other"]), "callback_data": "menu:other_services"},
         ],
         [
-            {"text": L["btn_pay"], "url": upi_url},
-            {"text": L["btn_support"], "callback_data": "menu:help_feedback"},
+            {"text": bold_btn(L["btn_pay"]), "url": upi_url},
+            {"text": bold_btn(L["btn_support"]), "callback_data": "menu:help_feedback"},
         ],
     ]
     if lang != "en":
-        rows.append([{"text": L["btn_translate"], "callback_data": f"translate:en:{edition_date}"}])
+        rows.append([{"text": bold_btn(L["btn_translate"]), "callback_data": f"translate:en:{edition_date}"}])
     return {"inline_keyboard": rows}
 
 
