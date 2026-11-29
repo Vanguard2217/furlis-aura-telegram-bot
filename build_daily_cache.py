@@ -268,6 +268,21 @@ def compute_bullion_as_of_date(now_ist: datetime) -> str:
     return d.strftime("%d %b %Y")
 
 
+async def fetch_sheet_rows(session: aiohttp.ClientSession, tab_name: str) -> List[Dict[str, str]]:
+    if not GOOGLE_SHEET_CSV_BASE_URL:
+        return []
+    try:
+        sep = "&" if "?" in GOOGLE_SHEET_CSV_BASE_URL else "?"
+        url = f"{GOOGLE_SHEET_CSV_BASE_URL}{sep}sheet={tab_name}"
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+            resp.raise_for_status()
+            text = await resp.text()
+            return list(csv.DictReader(io.StringIO(text)))
+    except Exception as exc:
+        logger.warning("Sheet tab '%s' unavailable (%s); using built-in bank.", tab_name, exc)
+        return []
+
+
 async def build_bullion_payload(session: aiohttp.ClientSession, now_ist: datetime) -> Dict[str, str]:
     as_of_str = compute_bullion_as_of_date(now_ist)
     g22 = "₹7,140/g"
@@ -291,24 +306,6 @@ async def build_bullion_payload(session: aiohttp.ClientSession, now_ist: datetim
         "kn": f"🟡 <b>ಚಿನ್ನ ದರ ⚪️ ಬೆಳ್ಳಿ ದರ [{as_of_str} ರಂತೆ]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ ಬೆಳ್ಳಿ: {silver}",
         "ml": f"🟡 <b>സ്വർണ്ണ നിരക്ക് ⚪️ വെള്ളി നിരക്ക് [{as_of_str} പ്രകാരം]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ വെള്ളി: {silver}",
     }
-
-
-# ---------------------------------------------------------------------------
-# 4. Async Google Sheet CSV Reader (Plug-and-Play When Ready)
-# ---------------------------------------------------------------------------
-async def fetch_sheet_rows(session: aiohttp.ClientSession, tab_name: str) -> List[Dict[str, str]]:
-    if not GOOGLE_SHEET_CSV_BASE_URL:
-        return []
-    try:
-        sep = "&" if "?" in GOOGLE_SHEET_CSV_BASE_URL else "?"
-        url = f"{GOOGLE_SHEET_CSV_BASE_URL}{sep}sheet={tab_name}"
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
-            resp.raise_for_status()
-            text = await resp.text()
-            return list(csv.DictReader(io.StringIO(text)))
-    except Exception as exc:
-        logger.warning("Sheet tab '%s' unavailable (%s); using built-in bank.", tab_name, exc)
-        return []
 
 
 async def select_today_deity(
@@ -511,7 +508,7 @@ async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
     if not select_parts:
         return city_keys
 
-    where_clause = "WHERE is_active = TRUE" if "is_active" in sub_cols else ""
+    where_clause = "WHERE COALESCE(is_active, TRUE) = TRUE" if "is_active" in sub_cols else ""
     rows = await conn.fetch(f"SELECT {', '.join(select_parts)} FROM subscribers {where_clause};")
     for r in rows:
         raw_loc = (r.get("locality") or r.get("city") or "").strip()
@@ -544,6 +541,12 @@ async def main() -> None:
 
     auspicious_default, weather_default = build_default_city_payloads()
 
+    records: list[tuple[date, str, str, str]] = [
+        (today_ist, "DEITY_DAY", "TODAY", json.dumps(deity_payload)),
+        (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload)),
+        (today_ist, "GOLD_INR", "INDIA", json.dumps(bullion_payload)),
+    ]
+
     conn = await asyncpg.connect(
         dsn=DATABASE_URL,
         statement_cache_size=0,
@@ -553,12 +556,6 @@ async def main() -> None:
         await ensure_daily_shared_cache_schema(conn)
         active_cities = await fetch_active_city_keys(conn)
         all_cities = active_cities.union(city_sheet_lookup.keys())
-
-        records = [
-            (today_ist, "DEITY_DAY", "TODAY", json.dumps(deity_payload)),
-            (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload)),
-            (today_ist, "GOLD_INR", "INDIA", json.dumps(bullion_payload)),
-        ]
 
         for ck in sorted(all_cities):
             if ck in city_sheet_lookup:
