@@ -3,6 +3,7 @@ import re
 import csv
 import io
 import json
+import time
 import asyncio
 import logging
 from datetime import datetime, date, timezone, timedelta
@@ -98,72 +99,209 @@ BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = {
 
 # ---------------------------------------------------------------------------
 # 2. Built-in Scripture Bank (Bhagavad Gita, Upanishads & Vedas)
+#    Fully localized verse AND scripture attribution across all 6 languages
 # ---------------------------------------------------------------------------
-BUILT_IN_SCRIPTURE_QUOTES: List[Dict[str, str]] = [
+BUILT_IN_SCRIPTURE_QUOTES: List[Dict[str, Dict[str, str]]] = [
     {
-        "source": "Bhagavad Gita (2.47)",
-        "en": "You have a right to perform your prescribed duty, but never to the fruits of action.",
-        "ta": "கடமையைச் செய்வதற்கே உனக்கு அதிகாரம் உண்டு; அதன் பலன்களில் ஒருபோதும் இல்லை.",
-        "hi": "कर्म करने में ही तुम्हारा अधिकार है, उसके फलों में कभी नहीं।",
-        "te": "నీ విధిని నిర్వర్తించే హక్కు మాత్రమే నీకు ఉంది, ఫలితాలపై ఎన్నడూ లేదు.",
-        "kn": "ನಿನ್ನ ಕರ್ತವ್ಯವನ್ನು ಮಾಡಲು ಮಾತ್ರ ನಿನಗೆ ಹಕ್ಕಿದೆ, ಅದರ ಫಲಗಳ ಮೇಲೆ ಎಂದಿಗೂ ಇಲ್ಲ.",
-        "ml": "കർമ്മം ചെയ്യാൻ മാത്രമേ നിനക്ക് അധികാരമുള്ളൂ, അതിന്റെ ഫലങ്ങളിലൊരിക്കലുമില്ല.",
+        "source": {
+            "en": "Bhagavad Gita (2.47)",
+            "ta": "பகவத் கீதை (2.47)",
+            "hi": "भगवद्गीता (2.47)",
+            "te": "భగవద్గీత (2.47)",
+            "kn": "ಭಗವದ್ಗೀತೆ (2.47)",
+            "ml": "ഭഗവദ്ഗീത (2.47)",
+        },
+        "text": {
+            "en": "You have a right to perform your prescribed duty, but never to the fruits of action.",
+            "ta": "கடமையைச் செய்வதற்கே உனக்கு அதிகாரம் உண்டு; அதன் பலன்களில் ஒருபோதும் இல்லை.",
+            "hi": "कर्म करने में ही तुम्हारा अधिकार है, उसके फलों में कभी नहीं।",
+            "te": "నీ విధిని నిర్వర్తించే హక్కు మాత్రమే నీకు ఉంది, ఫలితాలపై ఎన్నడూ లేదు.",
+            "kn": "ನಿನ್ನ ಕರ್ತವ್ಯವನ್ನು ಮಾಡಲು ಮಾತ್ರ ನಿನಗೆ ಹಕ್ಕಿದೆ, ಅದರ ಫಲಗಳ ಮೇಲೆ ಎಂದಿಗೂ ಇಲ್ಲ.",
+            "ml": "കർമ്മം ചെയ്യാൻ മാത്രമേ നിനക്ക് അധികാരമുള്ളൂ, അതിന്റെ ഫലങ്ങളിലൊരിക്കലുമില്ല.",
+        },
     },
     {
-        "source": "Katha Upanishad (1.3.14)",
-        "en": "Arise, awake, and stop not till the goal is reached.",
-        "ta": "எழுமின், விழிமின், குறிக்கோளை அடையும் வரை நில்லாதீர்.",
-        "hi": "उठो, जागो और तब तक मत रुको जब तक लक्ष्य की प्राप्ति न हो जाए।",
-        "te": "లెండి, మేల్కొనండి, గమ్యం చేరే వరకు ఆగకండి.",
-        "kn": "ಏಳಿ, ಎಚ್ಚರಗೊಳ್ಳಿ, ಗುರಿ ತಲುಪುವವರೆಗೆ ನಿಲ್ಲದಿರಿ.",
-        "ml": "ഉണരുക, എഴുന്നേൽക്കുക, ലക്ഷ്യത്തിലെത്തുന്നതുവരെ വിശ്രമിക്കാതിരിക്കുക.",
+        "source": {
+            "en": "Katha Upanishad (1.3.14)",
+            "ta": "கடோபநிஷத் (1.3.14)",
+            "hi": "कठोपनिषद (1.3.14)",
+            "te": "కఠోపనిషత్తు (1.3.14)",
+            "kn": "ಕಠೋಪನಿಷತ್ತು (1.3.14)",
+            "ml": "കഠോപനിഷത്ത് (1.3.14)",
+        },
+        "text": {
+            "en": "Arise, awake, and stop not till the goal is reached.",
+            "ta": "எழுமின், விழிமின், குறிக்கோளை அடையும் வரை நில்லாதீர்.",
+            "hi": "उठो, जागो और तब तक मत रुको जब तक लक्ष्य की प्राप्ति न हो जाए।",
+            "te": "లెండి, మేల్కొనండి, గమ్యం చేరే వరకు ఆగకండి.",
+            "kn": "ಏಳಿ, ಎಚ್ಚರಗೊಳ್ಳಿ, ಗುರಿ ತಲುಪುವವರೆಗೆ ನಿಲ್ಲದಿರಿ.",
+            "ml": "ഉണരുക, എഴുന്നേൽക്കുക, ലക്ഷ്യത്തിലെത്തുന്നതുവരെ വിശ്രമിക്കാതിരിക്കുക.",
+        },
     },
     {
-        "source": "Rigveda (1.89.1)",
-        "en": "Let noble thoughts come to us from every side of the universe.",
-        "ta": "எல்லா திசைகளிலிருந்தும் உயரிய எண்ணங்கள் நம்மை வந்தடையட்டும்.",
-        "hi": "हमें चारों दिशाओं से श्रेष्ठ और कल्याणकारी विचार प्राप्त हों।",
-        "te": "అన్ని వైపుల నుండి ఉన్నతమైన ఆలోచనలు మనకు కలగాలి.",
-        "kn": "ಎಲ್ಲಾ ದಿಕ್ಕುಗಳಿಂದಲೂ ಶ್ರೇಷ್ಠವಾದ ಆಲೋಚನೆಗಳು ನಮಗೆ ಬರಲಿ.",
-        "ml": "എല്ലാ ദിക്കുകളിൽ നിന്നും ശ്രേഷ്ഠമായ ചിന്തകൾ നമ്മിലേക്ക് വരട്ടെ.",
+        "source": {
+            "en": "Rigveda (1.89.1)",
+            "ta": "ரிக் வேதம் (1.89.1)",
+            "hi": "ऋग्वेद (1.89.1)",
+            "te": "ఋగ్వేదం (1.89.1)",
+            "kn": "ಋಗ್ವೇದ (1.89.1)",
+            "ml": "ഋഗ്വേദം (1.89.1)",
+        },
+        "text": {
+            "en": "Let noble thoughts come to us from every side of the universe.",
+            "ta": "எல்லா திசைகளிலிருந்தும் உயரிய எண்ணங்கள் நம்மை வந்தடையட்டும்.",
+            "hi": "हमें चारों दिशाओं से श्रेष्ठ और कल्याणकारी विचार प्राप्त हों।",
+            "te": "అన్ని వైపుల నుండి ఉన్నతమైన ఆలోచనలు మనకు కలగాలి.",
+            "kn": "ಎಲ್ಲಾ ದಿಕ್ಕುಗಳಿಂದಲೂ ಶ್ರೇಷ್ಠವಾದ ಆಲೋಚನೆಗಳು ನಮಗೆ ಬರಲಿ.",
+            "ml": "എല്ലാ ദിക്കുകളിൽ നിന്നും ശ്രേഷ്ഠമായ ചിന്തകൾ നമ്മിലേക്ക് വരട്ടെ.",
+        },
     },
     {
-        "source": "Bhagavad Gita (6.5)",
-        "en": "Elevate yourself through the power of your own mind, and never degrade yourself.",
-        "ta": "உன் மனதின் வலிமையால் உன்னை உயர்த்திக் கொள்; ஒருபோதும் உன்னைத் தாழ்த்திக் கொள்ளாதே.",
-        "hi": "अपने मन की शक्ति से अपना उद्धार स्वयं करें, स्वयं को कभी नीचे न गिरने दें।",
-        "te": "నీ మనస్సు శక్తితో నిన్ను నీవు ఉద్ధరించుకో, ఎన్నడూ నిన్ను నీవు తగ్గించుకోకు.",
-        "kn": "ನಿನ್ನ ಮನಸ್ಸಿನ ಶಕ್ತಿಯಿಂದ ನಿನ್ನನ್ನು ನೀನೇ ಉದ್ಧರಿಸಿಕೋ, ಎಂದಿಗೂ ಕುಗ್ಗಬೇಡ.",
-        "ml": "നിന്റെ മനസ്സിന്റെ ശക്തിയാൽ നിന്നെത്തന്നെ ഉയർത്തുക, ഒരിക്കലും തളരാതിരിക്കുക.",
+        "source": {
+            "en": "Bhagavad Gita (6.5)",
+            "ta": "பகவத் கீதை (6.5)",
+            "hi": "भगवद्गीता (6.5)",
+            "te": "భగవద్గీత (6.5)",
+            "kn": "ಭಗವದ್ಗೀತೆ (6.5)",
+            "ml": "ഭഗവദ്ഗീത (6.5)",
+        },
+        "text": {
+            "en": "Elevate yourself through the power of your own mind, and never degrade yourself.",
+            "ta": "உன் மனதின் வலிமையால் உன்னை உயர்த்திக் கொள்; ஒருபோதும் உன்னைத் தாழ்த்திக் கொள்ளாதே.",
+            "hi": "अपने मन की शक्ति से अपना उद्धार स्वयं करें, स्वयं को कभी नीचे न गिरने दें।",
+            "te": "నీ మనస్సు శక్తితో నిన్ను నీవు ఉద్ధరించుకో, ఎన్నడూ నిన్ను నీవు తగ్గించుకోకు.",
+            "kn": "ನಿನ್ನ ಮನಸ್ಸಿನ ಶಕ್ತಿಯಿಂದ ನಿನ್ನನ್ನು ನೀನೇ ಉದ್ಧರಿಸಿಕೋ, ಎಂದಿಗೂ ಕುಗ್ಗಬೇಡ.",
+            "ml": "നിന്റെ മനസ്സിന്റെ ശക്തിയാൽ നിന്നെത്തന്നെ ഉയർത്തുക, ഒരിക്കലും തളരാതിരിക്കുക.",
+        },
     },
     {
-        "source": "Brihadaranyaka Upanishad (1.3.28)",
-        "en": "Lead me from the unreal to the real, from darkness to light, from death to immortality.",
-        "ta": "பொய்மையிலிருந்து மெய்மைக்கும், இருளிலிருந்து ஒளிக்கும் என்னை வழிநடத்துவாயாக.",
-        "hi": "हमें असत्य से सत्य की ओर, अंधकार से प्रकाश की ओर ले चलो।",
-        "te": "అసత్యం నుండి సత్యం వైపు, చీకటి నుండి వెలుగు వైపు నడిపించు.",
-        "kn": "ಅಸತ್ಯದಿಂದ ಸತ್ಯದತ್ತ, ಕತ್ತಲೆಯಿಂದ ಬೆಳಕಿನತ್ತ ನಮ್ಮನ್ನು ನಡೆಸು.",
-        "ml": "അസത്യത്തിൽ നിന്ന് സത്യത്തിലേക്കും ഇരുട്ടിൽ നിന്ന് വെളിച്ചത്തിലേക്കും നയിക്കേണമേ.",
+        "source": {
+            "en": "Brihadaranyaka Upanishad (1.3.28)",
+            "ta": "பிருகதாரண்யக உபநிடதம் (1.3.28)",
+            "hi": "बृहदारण्यक उपनिषद (1.3.28)",
+            "te": "బృహదారణ్యక ఉపనిషత్తు (1.3.28)",
+            "kn": "ಬೃಹದಾರಣ್ಯಕ ಉಪನಿಷತ್ತು (1.3.28)",
+            "ml": "ബൃഹദാരണ്യക ഉപനിഷത്ത് (1.3.28)",
+        },
+        "text": {
+            "en": "Lead me from the unreal to the real, from darkness to light, from death to immortality.",
+            "ta": "பொய்மையிலிருந்து மெய்மைக்கும், இருளிலிருந்து ஒளிக்கும், மரணத்திலிருந்து அமரத்துவத்திற்கும் என்னை வழிநடத்துவாயாக.",
+            "hi": "हमें असत्य से सत्य की ओर, अंधकार से प्रकाश की ओर, मृत्यु से अमरता की ओर ले चलो।",
+            "te": "అసత్యం నుండి సత్యం వైపు, చీకటి నుండి వెలుగు వైపు, మరణం నుండి అమరత్వం వైపు నడిపించు.",
+            "kn": "ಅಸತ್ಯದಿಂದ ಸತ್ಯದತ್ತ, ಕತ್ತಲೆಯಿಂದ ಬೆಳಕಿನತ್ತ, ಮೃತ್ಯುವಿನಿಂದ ಅಮರತ್ವದತ್ತ ನಮ್ಮನ್ನು ನಡೆಸು.",
+            "ml": "അസത്യത്തിൽ നിന്ന് സത്യത്തിലേക്കും ഇരുട്ടിൽ നിന്ന് വെളിച്ചത്തിലേക്കും മരണത്തിൽ നിന്ന് അമരത്വത്തിലേക്കും നയിക്കേണമേ.",
+        },
     },
     {
-        "source": "Isha Upanishad (1)",
-        "en": "All this universe is pervaded by the Divine; enjoy what is given with detachment and gratitude.",
-        "ta": "இப்பிரபஞ்சம் முழுவதும் இறைவனால் நிறைந்துள்ளது; நன்றியுடனும் பற்றற்ற மனதுடனும் வாழ்க.",
-        "hi": "यह संपूर्ण ब्रह्मांड ईश्वर से व्याप्त है; कृतज्ञता और अनासक्ति के साथ जीवन जिएं।",
-        "te": "ఈ విశ్వమంతా దైవంతో నిండి ఉంది; కృతజ్ఞతతో, నిస్వార్థంగా జీవించండి.",
-        "kn": "ಈ ಇಡೀ ವಿಶ್ವವು ದೈವದಿಂದ ವ್ಯಾಪಿಸಿದೆ; ಕೃತಜ್ಞತೆಯಿಂದ ಜೀವಿಸಿ.",
-        "ml": "ഈ പ്രപഞ്ചമെല്ലാം ഈശ്വരനാൽ നിറഞ്ഞിരിക്കുന്നു; കൃതജ്ഞതയോടെ ജീവിക്കുക.",
+        "source": {
+            "en": "Isha Upanishad (1)",
+            "ta": "ஈசாவாஸ்ய உபநிடதம் (1)",
+            "hi": "ईशावास्य उपनिषद (1)",
+            "te": "ఈశావాస్య ఉపనిషత్తు (1)",
+            "kn": "ಈಶಾವಾಸ್ಯ ಉಪನಿಷತ್ತು (1)",
+            "ml": "ഈശാവാസ്യ ഉപനിഷത്ത് (1)",
+        },
+        "text": {
+            "en": "All this universe is pervaded by the Divine; enjoy what is given with detachment and gratitude.",
+            "ta": "இப்பிரபஞ்சம் முழுவதும் இறைவனால் நிறைந்துள்ளது; நன்றியுடனும் பற்றற்ற மனதுடனும் வாழ்க.",
+            "hi": "यह संपूर्ण ब्रह्मांड ईश्वर से व्याप्त है; कृतज्ञता और अनासक्ति के साथ जीवन जिएं।",
+            "te": "ఈ విశ్వమంతా దైవంతో నిండి ఉంది; కృతజ్ఞతతో, నిస్వార్థంగా జీవించండి.",
+            "kn": "ಈ ಇಡೀ ವಿಶ್ವವು ದೈವದಿಂದ ವ್ಯಾಪಿಸಿದೆ; ಕೃತಜ್ಞತೆಯಿಂದ ಜೀವಿಸಿ.",
+            "ml": "ഈ പ്രപഞ്ചമെല്ലാം ഈശ്വരനാൽ നിറഞ്ഞിരിക്കുന്നു; കൃതജ്ഞതയോടെ ജീവിക്കുക.",
+        },
     },
     {
-        "source": "Yajurveda (36.17)",
-        "en": "May there be peace in the heavens, peace in the atmosphere, and peace upon the earth.",
-        "ta": "விண்ணிலும், காற்றிலும், மண்ணிலும் அமைதி நிலவட்டும்.",
-        "hi": "अंतरिक्ष में शांति हो, पृथ्वी पर शांति हो, सर्वत्र शांति का वास हो।",
-        "te": "ఆకాశంలో, వాతావరణంలో మరియు భూమిపై శాంతి నెలకొనాలి.",
-        "kn": "ಆಕಾಶದಲ್ಲಿ, ವಾತಾವರಣದಲ್ಲಿ ಮತ್ತು ಭೂಮಿಯ ಮೇಲೆ ಶಾಂತಿ ನೆಲೆಸಲಿ.",
-        "ml": "ആകാശത്തും അന്തരീക്ഷത്തിലും ഭൂമിയിലും സമാധാനം നിലനിൽക്കട്ടെ.",
+        "source": {
+            "en": "Yajurveda (36.17)",
+            "ta": "யஜுர் வேதம் (36.17)",
+            "hi": "यजुर्वेद (36.17)",
+            "te": "యజుర్వేదం (36.17)",
+            "kn": "ಯಜುರ್ವೇದ (36.17)",
+            "ml": "യജുർവേദം (36.17)",
+        },
+        "text": {
+            "en": "May there be peace in the heavens, peace in the atmosphere, and peace upon the earth.",
+            "ta": "விண்ணிலும், காற்றிலும், மண்ணிலும் அமைதி நிலவட்டும்.",
+            "hi": "अंतरिक्ष में शांति हो, पृथ्वी पर शांति हो, सर्वत्र शांति का वास हो।",
+            "te": "ఆకాశంలో, వాతావరణంలో మరియు భూమిపై శాంతి నెలకొనాలి.",
+            "kn": "ಆಕಾಶದಲ್ಲಿ, ವಾತಾವರಣದಲ್ಲಿ ಮತ್ತು ಭೂಮಿಯ ಮೇಲೆ ಶಾಂತಿ ನೆಲೆಸಲಿ.",
+            "ml": "ആകാശത്തും അന്തരീക്ഷത്തിലും ഭൂമിയിലും സമാധാനം നിലനിൽക്കട്ടെ.",
+        },
     },
 ]
+
+SCRIPTURE_SOURCE_LABELS: Dict[str, Dict[str, str]] = {
+    "bhagavad gita": {
+        "en": "Bhagavad Gita",
+        "ta": "பகவத் கீதை",
+        "hi": "भगवद्गीता",
+        "te": "భగవద్గీత",
+        "kn": "ಭಗವದ್ಗೀತೆ",
+        "ml": "ഭഗവദ്ഗീത",
+    },
+    "katha upanishad": {
+        "en": "Katha Upanishad",
+        "ta": "கடோபநிஷத்",
+        "hi": "कठोपनिषद",
+        "te": "కఠోపనిషత్తు",
+        "kn": "ಕಠೋಪನಿಷತ್ತು",
+        "ml": "കഠോപനിഷത്ത്",
+    },
+    "brihadaranyaka upanishad": {
+        "en": "Brihadaranyaka Upanishad",
+        "ta": "பிருகதாரண்யக உபநிடதம்",
+        "hi": "बृहदारण्यक उपनिषद",
+        "te": "బృహదారణ్యక ఉపనిషత్తు",
+        "kn": "ಬೃಹದಾರಣ್ಯಕ ಉಪನಿಷತ್ತು",
+        "ml": "ബൃഹദാരണ്യക ഉപനിഷത്ത്",
+    },
+    "isha upanishad": {
+        "en": "Isha Upanishad",
+        "ta": "ஈசாவாஸ்ய உபநிடதம்",
+        "hi": "ईशावास्य उपनिषद",
+        "te": "ఈశావాస్య ఉపనిషత్తు",
+        "kn": "ಈಶಾವಾಸ್ಯ ಉಪನಿಷತ್ತು",
+        "ml": "ഈശാവാസ്യ ഉപനിഷത്ത്",
+    },
+    "rigveda": {
+        "en": "Rigveda",
+        "ta": "ரிக் வேதம்",
+        "hi": "ऋग्वेद",
+        "te": "ఋగ్వేదం",
+        "kn": "ಋಗ್ವೇದ",
+        "ml": "ഋഗ്വേദം",
+    },
+    "yajurveda": {
+        "en": "Yajurveda",
+        "ta": "யஜுர் வேதம்",
+        "hi": "यजुर्वेद",
+        "te": "యజుర్వేదం",
+        "kn": "ಯಜುರ್ವೇದ",
+        "ml": "യജുർവേദം",
+    },
+    "sacred scripture": {
+        "en": "Sacred Scripture",
+        "ta": "புனித நூல்",
+        "hi": "पवित्र शास्त्र",
+        "te": "పవిత్ర గ్రంథం",
+        "kn": "ಪವಿತ್ರ ಗ್ರಂಥ",
+        "ml": "വിശുദ്ധ ഗ്രന്ഥം",
+    },
+}
+
+
+def localize_scripture_citation(raw_citation: str, lang: str) -> str:
+    clean = (raw_citation or "Sacred Scripture").strip()
+    if lang == "en":
+        return clean
+    lower_clean = clean.lower()
+    for eng_key, lang_map in SCRIPTURE_SOURCE_LABELS.items():
+        if eng_key in lower_clean:
+            localized_name = lang_map.get(lang) or lang_map["en"]
+            pattern = re.compile(re.escape(eng_key), flags=re.IGNORECASE)
+            return pattern.sub(localized_name, clean, count=1)
+    return clean
+
 
 QUOTE_HEADERS = {
     "en": "🌟 <b>Quote:</b>",
@@ -190,7 +328,7 @@ RASI_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
     "kadagam": {"en": "Kadagam", "ta": "கடகம்", "hi": "कर्क", "te": "కర్కాటకం", "kn": "ಕಟಕ", "ml": "കർക്കിടകം"},
     "simmam": {"en": "Simmam", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"},
     "kanni": {"en": "Kanni", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"},
-    "thulam": {"en": "Thulam", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
+    "thulam": {"en": "Libra", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
     "vrischikam": {"en": "Vrischikam", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
     "dhanusu": {"en": "Dhanusu", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"},
     "magaram": {"en": "Magaram", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"},
@@ -205,7 +343,7 @@ RASI_SYMBOLS: Dict[str, tuple[str, str]] = {
     "kadagam": ("🦀", "♋"),
     "simmam": ("🦁", "♌"),
     "kanni": ("🌾", "♍"),
-    "thulam": ("⚖️", "♎"),
+    "thulam": ("⚖️", ""),
     "vrischikam": ("🦂", "♏"),
     "dhanusu": ("🏹", "♐"),
     "magaram": ("🐐", "♑"),
@@ -717,20 +855,33 @@ async def select_today_scripture(session: aiohttp.ClientSession, today_ist: date
 
     if sheet_rows:
         chosen = sheet_rows[day_offset % len(sheet_rows)]
-        src = chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture"
-        return {
-            lang: (
-                f"{QUOTE_HEADERS[lang]}\n"
-                f'"{(chosen.get(f"{lang}_translation") or chosen.get("en_translation", "")).strip()}" '
-                f"— <i>{src}</i>"
+        raw_src = (chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture").strip()
+        out_sheet: Dict[str, str] = {}
+        for lang in LANGS:
+            quote_body = (
+                chosen.get(f"{lang}_translation")
+                or chosen.get(f"quote_{lang}")
+                or chosen.get(f"body_{lang}")
+                or chosen.get("en_translation")
+                or chosen.get("quote_en")
+                or ""
+            ).strip()
+            localized_src = (
+                (chosen.get(f"citation_{lang}") or chosen.get(f"source_{lang}") or "").strip()
+                or localize_scripture_citation(raw_src, lang)
             )
-            for lang in LANGS
-        }
+            out_sheet[lang] = f'{QUOTE_HEADERS[lang]}\n"{quote_body}" — <i>{localized_src}</i>'
+        return out_sheet
 
-    chosen = BUILT_IN_SCRIPTURE_QUOTES[day_offset % len(BUILT_IN_SCRIPTURE_QUOTES)]
-    src = chosen["source"]
+    chosen_builtin = BUILT_IN_SCRIPTURE_QUOTES[day_offset % len(BUILT_IN_SCRIPTURE_QUOTES)]
+    src_map = chosen_builtin["source"]
+    txt_map = chosen_builtin["text"]
     return {
-        lang: f'{QUOTE_HEADERS[lang]}\n"{chosen.get(lang) or chosen["en"]}" — <i>{src}</i>'
+        lang: (
+            f'{QUOTE_HEADERS[lang]}\n'
+            f'"{(txt_map.get(lang) or txt_map["en"]).strip()}" '
+            f'— <i>{(src_map.get(lang) or localize_scripture_citation(src_map["en"], lang)).strip()}</i>'
+        )
         for lang in LANGS
     }
 
@@ -902,9 +1053,10 @@ async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
 # Main Async Cache Builder
 # ---------------------------------------------------------------------------
 async def main() -> None:
+    started_at = time.monotonic()
     now_ist = datetime.now(IST)
     today_ist = now_ist.date()
-    logger.info("Building daily_shared_cache for %s IST", today_ist)
+    logger.info("=== build_daily_cache START | edition_date=%s | now_ist=%s ===", today_ist, now_ist.isoformat())
 
     async with aiohttp.ClientSession() as session:
         template_rows = await fetch_sheet_rows(session, "Rasi_Deity_Templates")
@@ -975,7 +1127,14 @@ async def main() -> None:
     finally:
         await conn.close()
 
-    logger.info("Successfully cached %d shared buckets for %s", len(records), today_ist)
+    elapsed = time.monotonic() - started_at
+    logger.info(
+        "=== build_daily_cache COMPLETE | edition_date=%s | cities=%d | buckets=%d | elapsed=%.2fs ===",
+        today_ist,
+        len(all_cities),
+        len(records),
+        elapsed,
+    )
 
 
 if __name__ == "__main__":
