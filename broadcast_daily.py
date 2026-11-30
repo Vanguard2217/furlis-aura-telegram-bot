@@ -2,9 +2,11 @@
 import os
 import re
 import json
+import time
 import asyncio
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, date, timezone, timedelta
+from typing import Optional, Set
 import aiohttp
 import asyncpg
 
@@ -235,7 +237,7 @@ RASI_DISPLAY_NAMES = {
     "kadagam": {"en": "Kadagam", "ta": "கடகம்", "hi": "कर्क", "te": "కర్కాటకం", "kn": "ಕಟಕ", "ml": "കർക്കിടകം"},
     "simmam": {"en": "Simmam", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"},
     "kanni": {"en": "Kanni", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"},
-    "thulam": {"en": "Thulam", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
+    "thulam": {"en": "Libra", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
     "vrischikam": {"en": "Vrischikam", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
     "dhanusu": {"en": "Dhanusu", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"},
     "magaram": {"en": "Magaram", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"},
@@ -250,7 +252,7 @@ RASI_SYMBOLS = {
     "kadagam": ("🦀", "♋"),
     "simmam": ("🦁", "♌"),
     "kanni": ("🌾", "♍"),
-    "thulam": ("⚖️", "♎"),
+    "thulam": ("⚖️", ""),
     "vrischikam": ("🦂", "♏"),
     "dhanusu": ("🏹", "♐"),
     "magaram": ("🐐", "♑"),
@@ -310,6 +312,31 @@ def _parse_bool_flag(val, default: bool = True) -> bool:
     if s in ("false", "f", "0", "no", "n", "off"):
         return False
     return default
+
+
+def _is_under_18(sub: dict, today_ist: date) -> bool:
+    if "is_adult" in sub and sub["is_adult"] is not None:
+        if _parse_bool_flag(sub["is_adult"], True) is False:
+            return True
+    dob_raw = sub.get("date_of_birth") or sub.get("dob")
+    if not dob_raw:
+        return False
+    dob_dt: Optional[date] = None
+    if isinstance(dob_raw, date) and not isinstance(dob_raw, datetime):
+        dob_dt = dob_raw
+    elif isinstance(dob_raw, datetime):
+        dob_dt = dob_raw.date()
+    else:
+        for fmt in ("%d-%m-%Y", "%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                dob_dt = datetime.strptime(str(dob_raw).strip(), fmt).date()
+                break
+            except ValueError:
+                continue
+    if not dob_dt:
+        return False
+    age = today_ist.year - dob_dt.year - ((today_ist.month, today_ist.day) < (dob_dt.month, dob_dt.day))
+    return age < 18
 
 
 def build_inline_keyboard_dict(edition_date: str, telegram_id: int, lang: str) -> dict:
@@ -439,15 +466,68 @@ async def ensure_subscribers_schema(pool: asyncpg.Pool) -> None:
             """
         )
 
+        await conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS daily_deliveries (
+                telegram_id BIGINT NOT NULL,
+                edition_date DATE NOT NULL,
+                delivered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                PRIMARY KEY (telegram_id, edition_date)
+            );
+            """
+        )
+
+
+async def fetch_already_delivered_ids(pool: asyncpg.Pool, edition_date_obj: date) -> Set[int]:
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT telegram_id FROM daily_deliveries WHERE edition_date = $1;",
+            edition_date_obj,
+        )
+        return {int(r["telegram_id"]) for r in rows}
+
+
+async def record_confirmed_delivery(pool: asyncpg.Pool, telegram_id: int, edition_date_obj: date) -> None:
+    """Recorded strictly AFTER Telegram returns HTTP 200 OK."""
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO daily_deliveries (telegram_id, edition_date, delivered_at)
+            VALUES ($1, $2, NOW())
+            ON CONFLICT (telegram_id, edition_date) DO NOTHING;
+            """,
+            telegram_id,
+            edition_date_obj,
+        )
+
+
+def _is_permanent_block_error(status: int, err_text: str) -> bool:
+    if status == 403:
+        return True
+    if status == 400:
+        lower = (err_text or "").lower()
+        return any(
+            phrase in lower
+            for phrase in (
+                "bot was blocked by the user",
+                "user is deactivated",
+                "chat not found",
+                "forbidden",
+            )
+        )
+    return False
+
 
 async def send_telegram_message(
     session: aiohttp.ClientSession,
     pool: asyncpg.Pool,
     telegram_id: int,
+    edition_date_obj: date,
     text: str,
     reply_markup: dict,
     semaphore: asyncio.Semaphore,
-) -> bool:
+) -> str:
+    """Returns 'delivered', 'blocked', or 'failed'."""
     url = f"{TELEGRAM_API_BASE}/sendMessage"
     payload = {
         "chat_id": telegram_id,
@@ -465,27 +545,27 @@ async def send_telegram_message(
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     if resp.status == 200:
-                        return True
+                        await record_confirmed_delivery(pool, telegram_id, edition_date_obj)
+                        return "delivered"
                     if resp.status == 429:
                         data = await resp.json()
                         retry_after = data.get("parameters", {}).get("retry_after", 2)
                         await asyncio.sleep(float(retry_after))
                         continue
-                    if resp.status in (400, 403):
-                        err_body = await resp.text()
+                    err_text = await resp.text()
+                    if _is_permanent_block_error(resp.status, err_text):
                         logger.warning(
                             "Deactivating blocked/unreachable user %s (HTTP %s): %s",
                             telegram_id,
                             resp.status,
-                            err_body[:200],
+                            err_text[:200],
                         )
                         async with pool.acquire() as conn:
                             await conn.execute(
                                 "UPDATE subscribers SET is_active = FALSE, updated_at = NOW() WHERE telegram_id = $1;",
                                 telegram_id,
                             )
-                        return False
-                    err_text = await resp.text()
+                        return "blocked"
                     logger.error(
                         "Telegram HTTP %s for %s: %s",
                         resp.status,
@@ -493,36 +573,58 @@ async def send_telegram_message(
                         err_text[:200],
                     )
             except Exception as exc:
-                logger.warning("Attempt %s failed for %s: %s", attempt + 1, telegram_id, exc)
+                logger.warning("Transient failure attempt %s for %s: %s", attempt + 1, telegram_id, exc)
                 await asyncio.sleep(1.5)
-    return False
+    return "failed"
 
 
 async def main() -> None:
+    started_mono = time.monotonic()
     now_ist = datetime.now(IST)
     today_ist = now_ist.date()
     edition_str = today_ist.isoformat()
     display_date_str = today_ist.strftime("%d %b %Y")
-    logger.info("Starting AURA daily broadcast for %s IST", edition_str)
+    cache_source_date = edition_str
+    used_fallback_cache = False
+
+    logger.info(
+        "=== broadcast_daily START | edition_date=%s | now_ist=%s ===",
+        edition_str,
+        now_ist.isoformat(),
+    )
 
     pool = await asyncpg.create_pool(dsn=DATABASE_URL, min_size=2, max_size=10, statement_cache_size=0)
     try:
         await ensure_subscribers_schema(pool)
+        already_delivered_ids = await fetch_already_delivered_ids(pool, today_ist)
+
         async with pool.acquire() as conn:
             cache_rows = await conn.fetch(
                 "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
                 today_ist,
             )
             if not cache_rows:
-                logger.warning("No cache rows found for exact date %s; falling back to latest edition.", edition_str)
-                cache_rows = await conn.fetch(
-                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 30;"
+                used_fallback_cache = True
+                logger.warning(
+                    "No cache rows found for exact date %s; falling back to latest edition.",
+                    edition_str,
                 )
+                cache_rows = await conn.fetch(
+                    """
+                    SELECT bucket_type, bucket_key, payload
+                    FROM daily_shared_cache
+                    WHERE edition_date = (SELECT MAX(edition_date) FROM daily_shared_cache);
+                    """
+                )
+                if cache_rows:
+                    latest_dt = await conn.fetchval("SELECT MAX(edition_date) FROM daily_shared_cache;")
+                    cache_source_date = str(latest_dt)
 
             subscribers = await conn.fetch(
                 "SELECT * FROM subscribers WHERE COALESCE(is_active, TRUE) = TRUE;"
             )
 
+        active_count = len(subscribers)
         if not subscribers:
             logger.info("No active subscribers found. Exiting cleanly.")
             return
@@ -534,11 +636,23 @@ async def main() -> None:
 
         semaphore = asyncio.Semaphore(BATCH_CONCURRENCY)
         tasks = []
+        skipped_delivered = 0
+        skipped_underage = 0
 
         async with aiohttp.ClientSession() as session:
             for row in subscribers:
                 sub = dict(row)
                 telegram_id = int(sub["telegram_id"])
+
+                if telegram_id in already_delivered_ids:
+                    skipped_delivered += 1
+                    continue
+
+                if _is_under_18(sub, today_ist):
+                    skipped_underage += 1
+                    logger.info("Skipping subscriber %s due to 18+ age restriction.", telegram_id)
+                    continue
+
                 lang = (sub.get("preferred_language") or "en").strip().lower()
                 if lang not in AURA_HEADERS:
                     lang = "en"
@@ -575,12 +689,42 @@ async def main() -> None:
                     rasi_key=rasi_key,
                 )
                 kb = build_inline_keyboard_dict(edition_str, telegram_id, lang)
-                tasks.append(send_telegram_message(session, pool, telegram_id, text, kb, semaphore))
+                tasks.append(
+                    send_telegram_message(
+                        session=session,
+                        pool=pool,
+                        telegram_id=telegram_id,
+                        edition_date_obj=today_ist,
+                        text=text,
+                        reply_markup=kb,
+                        semaphore=semaphore,
+                    )
+                )
 
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
-        sent_ok = sum(1 for r in results if r is True)
-        logger.info("Broadcast complete for %s: %d/%d delivered.", edition_str, sent_ok, len(subscribers))
+        delivered_count = sum(1 for r in results if r == "delivered")
+        blocked_count = sum(1 for r in results if r == "blocked")
+        failed_count = sum(1 for r in results if r not in ("delivered", "blocked"))
+        elapsed = time.monotonic() - started_mono
+        end_ist = datetime.now(IST)
+
+        logger.info(
+            "=== broadcast_daily COMPLETE | edition_date=%s | cache_date=%s (fallback=%s) | "
+            "active_subs=%d | already_delivered=%d | skipped_18plus=%d | delivered=%d | "
+            "blocked=%d | failed=%d | elapsed=%.2fs | end_ist=%s ===",
+            edition_str,
+            cache_source_date,
+            used_fallback_cache,
+            active_count,
+            skipped_delivered,
+            skipped_underage,
+            delivered_count,
+            blocked_count,
+            failed_count,
+            elapsed,
+            end_ist.isoformat(),
+        )
     finally:
         await pool.close()
 
