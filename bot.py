@@ -6,9 +6,10 @@ import signal
 import asyncio
 import logging
 from pathlib import Path
-from datetime import datetime, date, time as dt_time, timezone, timedelta
+from datetime import datetime, date, timezone, timedelta
 from typing import Optional
 
+import aiohttp
 import asyncpg
 from aiohttp import web
 
@@ -64,8 +65,8 @@ DAY_DEITY_FILENAMES = {
 }
 
 IST = timezone(timedelta(hours=5, minutes=30))
-DAILY_DELIVERY_TIME_IST = dt_time(hour=4, minute=30, tzinfo=IST)
 POST_EDIT_CONFIRM_DELAY_SEC = 1.2
+MIN_AGE_YEARS = 18
 
 # Conversation states
 LANG, DOB, LOCATION, RASI, EDIT_VALUE, FEEDBACK_TEXT = range(6)
@@ -90,6 +91,15 @@ LANGUAGES = {
     "te": "తెలుగు (Telugu)",
     "kn": "ಕನ್ನಡ (Kannada)",
     "ml": "മലയാളം (Malayalam)",
+}
+
+LANG_NAMES_ENGLISH = {
+    "en": "English",
+    "ta": "Tamil",
+    "hi": "Hindi",
+    "te": "Telugu",
+    "kn": "Kannada",
+    "ml": "Malayalam",
 }
 
 WOW_LABELS = {
@@ -144,7 +154,7 @@ RASI_SYMBOLS = {
     "kadagam": ("🦀", "♋"),
     "simmam": ("🦁", "♌"),
     "kanni": ("🌾", "♍"),
-    "thulam": ("⚖️", "♎"),
+    "thulam": ("⚖️", ""),
     "vrischikam": ("🦂", "♏"),
     "dhanusu": ("🏹", "♐"),
     "magaram": ("🐐", "♑"),
@@ -210,7 +220,7 @@ RASIS = [
     ("kadagam", "Kadagam", {"en": "Kadagam", "ta": "கடகம் (Kadagam)", "hi": "कर्क (Kadagam)", "te": "కర్కాటకం (Kadagam)", "kn": "ಕಟಕ (Kadagam)", "ml": "കർക്കിടകം (Kadagam)"}),
     ("simmam", "Simmam", {"en": "Simmam", "ta": "சிம்மம் (Simmam)", "hi": "सिंह (Simmam)", "te": "సింహం (Simmam)", "kn": "ಸಿಂಹ (Simmam)", "ml": "ചിങ്ങം (Simmam)"}),
     ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kanni)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
-    ("thulam", "Thulam", {"en": "Thulam", "ta": "துலாம் (Thulam)", "hi": "तुला (Thulam)", "te": "తుల (Thulam)", "kn": "ತುಲಾ (Thulam)", "ml": "തുലാം (Thulam)"}),
+    ("thulam", "Libra", {"en": "Libra", "ta": "துலாம் (Thulam)", "hi": "तुला (Thulam)", "te": "తుల (Thulam)", "kn": "ತುಲಾ (Thulam)", "ml": "തുലാം (Thulam)"}),
     ("vrischikam", "Vrischikam", {"en": "Vrischikam", "ta": "விருச்சிகம் (Vrischikam)", "hi": "वृश्चिक (Vrischikam)", "te": "వృశ్చికం (Vrischikam)", "kn": "ವೃಶ್ಚಿಕ (Vrischikam)", "ml": "വൃശ്ചികം (Vrischikam)"}),
     ("dhanusu", "Dhanusu", {"en": "Dhanusu", "ta": "தனுசு (Dhanusu)", "hi": "धनु (Dhanusu)", "te": "ధనుస్సు (Dhanusu)", "kn": "ಧನುಸ್ಸು (Dhanusu)", "ml": "ധനു (Dhanusu)"}),
     ("magaram", "Magaram", {"en": "Magaram", "ta": "மகரம் (Magaram)", "hi": "मकर (Magaram)", "te": "మకరం (Magaram)", "kn": "ಮಕರ (Magaram)", "ml": "മകരം (Magaram)"}),
@@ -228,8 +238,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 Weather [Plan Your Day]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>Step 1 of 3</b> — Enter your Date of Birth (e.g., <code>15-08-1985</code>):",
+        "step1": "<b>Step 1 of 3</b> — Enter your Date of Birth (<code>18+</code> only, e.g., <code>15-08-1985</code>):",
         "invalid_dob": "Please enter a valid Date of Birth in <code>DD-MM-YYYY</code> format (e.g., <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ Restriction:</b> AURA is available only for users aged <b>18 and above</b>. Please re-enter an eligible Date of Birth (<code>DD-MM-YYYY</code>) if entered by mistake.",
         "step2": (
             "<b>Step 2 of 3</b> — Enter your Locality &amp; City (or just your City):\n"
             "<i>Example: <code>Bandra, Mumbai</code> or <code>Connaught Place, Delhi</code> or <code>Indiranagar, Bangalore</code> or <code>Adyar, Chennai</code> (<code>Mumbai</code> or <code>Delhi</code> or <code>Bangalore</code> or <code>Chennai</code>).\n"
@@ -285,7 +296,8 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged for our team.",
         "dpdpa_title": "🔒 <b>Privacy &amp; Data (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>Data Stored:</b> Name, Preferred Language, Date of Birth, Locality/City, Rasi, Gold/Weather display preferences, and any support messages you send.\n"
+            "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
+            "• <b>Data Stored:</b> Name, Preferred Language, Date of Birth (18+ verified), Locality/City, Rasi, Gold/Weather display preferences, and any support messages you send.\n"
             "• <b>Purpose:</b> Personalizing your daily 04:30 AM IST AURA card and responding to support requests.\n"
             "• <b>Your Rights:</b> Edit details anytime in Profile, or erase all records permanently via <b>Delete My Data</b> or /delete_data."
         ),
@@ -302,8 +314,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 வானிலை [உங்கள் நாளைத் திட்டமிடுங்கள்]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>படி 1 / 3</b> — உங்கள் பிறந்த தேதியை உள்ளிடவும் (உதா: <code>15-08-1985</code>):",
+        "step1": "<b>படி 1 / 3</b> — உங்கள் பிறந்த தேதியை உள்ளிடவும் (<b>18+ வயதினருக்கு மட்டும்</b>, உதா: <code>15-08-1985</code>):",
         "invalid_dob": "சரியான பிறந்த தேதியை <code>DD-MM-YYYY</code> வடிவில் உள்ளிடவும் (உதா: <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ கட்டுப்பாடு:</b> AURA சேவை <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு</b> மட்டுமே. தவறுதலாக உள்ளிடப்பட்டிருந்தால் சரியான பிறந்த தேதியை (<code>DD-MM-YYYY</code>) உள்ளிடவும்.",
         "step2": (
             "<b>படி 2 / 3</b> — உங்கள் பகுதி மற்றும் நகரத்தை உள்ளிடவும் (அல்லது நகரம் மட்டும்):\n"
             "<i>உதாரணம்: <code>பாந்த்ரா, மும்பை</code> அல்லது <code>கன்னாட் பிளேஸ், டெல்லி</code> அல்லது <code>இந்திரா நகர், பெங்களூரு</code> அல்லது <code>அடையாறு, சென்னை</code> (<code>மும்பை</code> அல்லது <code>டெல்லி</code> அல்லது <code>பெங்களூரு</code> அல்லது <code>சென்னை</code>).\n"
@@ -359,7 +372,8 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு எங்கள் குழுவிற்காகப் பதிவு செய்யப்பட்டுள்ளது.",
         "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>சேமிக்கப்படும் விவரங்கள்:</b> பெயர், விருப்ப மொழி, பிறந்த தேதி, பகுதி/நகரம், ராசி, தங்கம்/வானிலை விருப்பங்கள் மற்றும் நீங்கள் அனுப்பும் கருத்துகள்.\n"
+            "• <b>வயது தகுதி:</b> <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு (18+)</b> மட்டுமே.\n"
+            "• <b>சேமிக்கப்படும் விவரங்கள்:</b> பெயர், விருப்ப மொழி, பிறந்த தேதி (18+ உறுதி), பகுதி/நகரம், ராசி, தங்கம்/வானிலை விருப்பங்கள் மற்றும் நீங்கள் அனுப்பும் கருத்துகள்.\n"
             "• <b>நோக்கம்:</b> காலை 04:30 AM IST AURA செய்தியைத் தனிப்பயனாக்கவும் உதவி வழங்கவும்.\n"
             "• <b>உங்கள் உரிமை:</b> சுயவிவரத்தில் விவரங்களை மாற்றலாம்; <b>என் தரவை நீக்கு</b> அல்லது /delete_data மூலம் நிரந்தரமாக நீக்கலாம்."
         ),
@@ -376,8 +390,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 मौसम [दिन की योजना]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>चरण 1 / 3</b> — अपनी जन्म तिथि दर्ज करें (उदा: <code>15-08-1985</code>):",
+        "step1": "<b>चरण 1 / 3</b> — अपनी जन्म तिथि दर्ज करें (केवल <b>18+</b> के लिए, उदा: <code>15-08-1985</code>):",
         "invalid_dob": "कृपया <code>DD-MM-YYYY</code> प्रारूप में मान्य जन्म तिथि दर्ज करें (उदा: <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ प्रतिबंध:</b> AURA केवल <b>18 वर्ष और उससे अधिक आयु</b> के उपयोगकर्ताओं के लिए उपलब्ध है। यदि त्रुटि हुई हो तो सही जन्म तिथि (<code>DD-MM-YYYY</code>) दर्ज करें।",
         "step2": (
             "<b>चरण 2 / 3</b> — अपना क्षेत्र और शहर दर्ज करें (या केवल शहर):\n"
             "<i>उदाहरण: <code>बांद्रा, मुंबई</code> या <code>कनॉट प्लेस, दिल्ली</code> या <code>इंदिरानगर, बेंगलुरु</code> या <code>अड्यार, चेन्नई</code> (<code>मुंबई</code> या <code>दिल्ली</code> या <code>बेंगलुरु</code> या <code>चेन्नई</code>).\n"
@@ -433,7 +448,8 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और हमारी टीम के लिए दर्ज कर लिया गया है।",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>संग्रहीत विवरण:</b> नाम, भाषा, जन्म तिथि, क्षेत्र/शहर, राशि, सोना/मौसम प्राथमिकताएं और आपके सहायता संदेश।\n"
+            "• <b>पात्रता:</b> केवल <b>18 वर्ष और उससे अधिक आयु (18+)</b> के लिए।\n"
+            "• <b>संग्रहीत विवरण:</b> नाम, भाषा, जन्म तिथि (18+ सत्यापित), क्षेत्र/शहर, राशि, सोना/मौसम प्राथमिकताएं और आपके सहायता संदेश।\n"
             "• <b>उद्देश्य:</b> प्रातः 04:30 AM IST AURA संदेश को व्यक्तिगत बनाने और सहायता के लिए।\n"
             "• <b>आपके अधिकार:</b> प्रोफ़ाइल में विवरण बदलें या <b>मेरा डेटा हटाएं</b> / /delete_data से स्थायी रूप से हटाएं।"
         ),
@@ -450,8 +466,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 వాతావరణం [రోజు ప్రణాళిక]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>దశ 1 / 3</b> — మీ పుట్టిన తేదీని నమోదు చేయండి (ఉదా: <code>15-08-1985</code>):",
+        "step1": "<b>దశ 1 / 3</b> — మీ పుట్టిన తేదీని నమోదు చేయండి (<b>18+</b> మాత్రమే, ఉదా: <code>15-08-1985</code>):",
         "invalid_dob": "దయచేసి <code>DD-MM-YYYY</code> రూపంలో సరైన పుట్టిన తేదీని నమోదు చేయండి (ఉదా: <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ పరిమితి:</b> AURA సేవ <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు</b> ఉన్నవారికి మాత్రమే. పొరపాటున నమోదు చేస్తే సరైన పుట్టిన తేదీని (<code>DD-MM-YYYY</code>) ఇవ్వండి.",
         "step2": (
             "<b>దశ 2 / 3</b> — మీ ప్రాంతం మరియు నగరాన్ని నమోదు చేయండి (లేదా నగరం మాత్రమే):\n"
             "<i>ఉదాహరణ: <code>బాంద్రా, ముంబై</code> లేదా <code>కన్నాట్ ప్లేస్, ఢిల్లీ</code> లేదా <code>ఇందిరానగర్, బెంగళూరు</code> లేదా <code>అడయార్, చెన్నై</code> (<code>ముంబై</code> లేదా <code>ఢిల్లీ</code> లేదా <code>బెంగళూరు</code> లేదా <code>చెన్నై</code>).\n"
@@ -507,7 +524,8 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు మా బృందం కోసం నమోదు చేయబడింది.",
         "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>నిల్వ చేసే వివరాలు:</b> పేరు, భాష, పుట్టిన తేదీ, ప్రాంతం/నగరం, రాశి, బంగారం/వాతావరణ ప్రాధాన్యతలు మరియు మీ సహాయ సందేశాలు.\n"
+            "• <b>అర్హత:</b> <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు (18+)</b> ఉన్నవారికి మాత్రమే.\n"
+            "• <b>నిల్వ చేసే వివరాలు:</b> పేరు, భాష, పుట్టిన తేదీ (18+ నిర్ధారిత), ప్రాంతం/నగరం, రాశి, బంగారం/వాతావరణ ప్రాధాన్యతలు మరియు మీ సహాయ సందేశాలు.\n"
             "• <b>ఉద్దేశం:</b> ఉదయం 04:30 AM IST AURA సందేశాన్ని వ్యక్తిగతీకరించడానికి మరియు సహాయం కోసం.\n"
             "• <b>మీ హక్కులు:</b> ప్రొఫైల్‌లో మార్చవచ్చు లేదా <b>నా డేటా తొలగించండి</b> / /delete_data ద్వారా శాశ్వతంగా తొలగించవచ్చు."
         ),
@@ -524,8 +542,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 ಹವಾಮಾನ [ದಿನದ ಯೋಜನೆ]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>ಹಂತ 1 / 3</b> — ನಿಮ್ಮ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: <code>15-08-1985</code>):",
+        "step1": "<b>ಹಂತ 1 / 3</b> — ನಿಮ್ಮ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (<b>18+</b> ಮಾತ್ರ, ಉದಾ: <code>15-08-1985</code>):",
         "invalid_dob": "ದಯವಿಟ್ಟು <code>DD-MM-YYYY</code> ನಮೂನೆಯಲ್ಲಿ ಸರಿಯಾದ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ ನಿರ್ಬಂಧ:</b> AURA ಸೇವೆಯು <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ</b> ಮಾತ್ರ. ತಪ್ಪಾಗಿ ನಮೂದಿಸಿದ್ದರೆ ಸರಿಯಾದ ಜನ್ಮ ದಿನಾಂಕವನ್ನು (<code>DD-MM-YYYY</code>) ನೀಡಿ.",
         "step2": (
             "<b>ಹಂತ 2 / 3</b> — ನಿಮ್ಮ ಪ್ರದೇಶ ಮತ್ತು ನಗರವನ್ನು ನಮೂದಿಸಿ (ಅಥವಾ ನಗರ ಮಾತ್ರ):\n"
             "<i>ಉದಾಹರಣೆ: <code>ಬಾಂದ್ರಾ, ಮುಂಬೈ</code> ಅಥವಾ <code>ಕನ್ನಾಟ್ ಪ್ಲೇಸ್, ದೆಹಲಿ</code> ಅಥವಾ <code>ಇಂದಿರಾನಗರ, ಬೆಂಗಳೂರು</code> ಅಥವಾ <code>ಅಡ್ಯಾರ್, ಚೆನ್ನೈ</code> (<code>ಮುಂಬೈ</code> ಅಥವಾ <code>ದೆಹಲಿ</code> ಅಥವಾ <code>ಬೆಂಗಳೂರು</code> ಅಥವಾ <code>ಚೆನ್ನೈ</code>).\n"
@@ -581,7 +600,8 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕಾಗಿ ದಾಖಲಿಸಲಾಗಿದೆ.",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>ಉಳಿಸಲಾದ ಮಾಹಿತಿ:</b> ಹೆಸರು, ಭಾಷೆ, ಜನ್ಮ ದಿನಾಂಕ, ಪ್ರದೇಶ/ನಗರ, ರಾಶಿ, ಚಿನ್ನ/ಹವಾಮಾನ ಆದ್ಯತೆಗಳು ಮತ್ತು ನಿಮ್ಮ ಬೆಂಬಲ ಸಂದೇಶಗಳು.\n"
+            "• <b>ಅರ್ಹತೆ:</b> <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ (18+)</b> ಮಾತ್ರ.\n"
+            "• <b>ಉಳಿಸಲಾದ ಮಾಹಿತಿ:</b> ಹೆಸರು, ಭಾಷೆ, ಜನ್ಮ ದಿನಾಂಕ (18+ ದೃಢೀಕೃತ), ಪ್ರದೇಶ/ನಗರ, ರಾಶಿ, ಚಿನ್ನ/ಹವಾಮಾನ ಆದ್ಯತೆಗಳು ಮತ್ತು ನಿಮ್ಮ ಬೆಂಬಲ ಸಂದೇಶಗಳು.\n"
             "• <b>ಉದ್ದೇಶ:</b> ಬೆಳಿಗ್ಗೆ 04:30 AM IST AURA ಕಾರ್ಡ್ ವೈಯಕ್ತೀಕರಣ ಮತ್ತು ಬೆಂಬಲಕ್ಕಾಗಿ.\n"
             "• <b>ನಿಮ್ಮ ಹಕ್ಕುಗಳು:</b> ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ ಬದಲಿಸಿ ಅಥವಾ <b>ನನ್ನ ಡೇಟಾ ಅಳಿಸಿ</b> / /delete_data ಮೂಲಕ ಶಾಶ್ವతంగా ಅಳಿಸಿ."
         ),
@@ -598,8 +618,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 കാലാവസ്ഥ [ദിവസ ആസൂത്രണം]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>ഘട്ടം 1 / 3</b> — നിങ്ങളുടെ ജനനത്തീയതി നൽകുക (ഉദാ: <code>15-08-1985</code>):",
+        "step1": "<b>ഘട്ടം 1 / 3</b> — നിങ്ങളുടെ ജനനത്തീയതി നൽകുക (<b>18+</b> മാത്രം, ഉദാ: <code>15-08-1985</code>):",
         "invalid_dob": "ദയവായി <code>DD-MM-YYYY</code> മാതൃകയിൽ ശരിയായ ജനനത്തീയതി നൽകുക (ഉദാ: <code>15-08-1985</code>):",
+        "underage_18": "🔞 <b>18+ നിയന്ത്രണം:</b> AURA സേവനം <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക്</b> മാത്രമാണ്. തെറ്റായി നൽകിയതാണെങ്കിൽ ശരിയായ ജനനത്തീയതി (<code>DD-MM-YYYY</code>) നൽകുക.",
         "step2": (
             "<b>ഘട്ടം 2 / 3</b> — നിങ്ങളുടെ പ്രദേശവും നഗരവും നൽകുക (അല്ലെങ്കിൽ നഗരം മാത്രം):\n"
             "<i>ഉദാഹരണം: <code>ബാന്ദ്ര, മുംബൈ</code> അല്ലെങ്കിൽ <code>കൊണാട്ട് പ്ലേസ്, ഡൽഹി</code> അല്ലെങ്കിൽ <code>ഇന്ദിരാനഗർ, ബെംഗളൂരു</code> അല്ലെങ്കിൽ <code>അഡയാർ, ചെന്നൈ</code> (<code>മുംബൈ</code> അല്ലെങ്കിൽ <code>ഡൽഹി</code> അല്ലെങ്കിൽ <code>ബെംഗളൂരു</code> അല്ലെങ്കിൽ <code>ചെന്നൈ</code>).\n"
@@ -655,11 +676,12 @@ WELCOME_COPY = {
         "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും ഞങ്ങളുടെ ടീമിനായി രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.",
         "dpdpa_title": "🔒 <b>സ്വകാര്യത &amp; ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
-            "• <b>സൂക്ഷിക്കുന്ന വിവരങ്ങൾ:</b> പേര്, ഭാഷ, ജനനത്തീയതി, പ്രദേശം/നഗരം, രാശി, സ്വർണ്ണം/കാലാവസ്ഥ മുൻഗണനകൾ, നിങ്ങളുടെ സഹായ സന്ദേശങ്ങൾ.\n"
+            "• <b>യോഗ്യത:</b> <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക് (18+)</b> മാത്രം.\n"
+            "• <b>സൂക്ഷിക്കുന്ന വിവരങ്ങൾ:</b> പേര്, ഭാഷ, ജനനത്തീയതി (18+ സ്ഥിരീകരിച്ചത്), പ്രദേശം/നഗരം, രാശി, സ്വർണ്ണം/കാലാവസ്ഥ മുൻഗണനകൾ, നിങ്ങളുടെ സഹായ സന്ദേശങ്ങൾ.\n"
             "• <b>ഉദ്ദേശ്യം:</b> രാവിലെ 04:30 AM IST AURA കാർഡ് വ്യക്തിഗതമാക്കുന്നതിനും സഹായത്തിനും.\n"
             "• <b>നിങ്ങളുടെ അവകാശങ്ങൾ:</b> പ്രൊഫൈലിൽ മാറ്റാം അല്ലെങ്കിൽ <b>എന്റെ ഡാറ്റ നീക്കം ചെയ്യുക</b> / /delete_data വഴി പൂർണ്ണമായി നീക്കം ചെയ്യാം."
         ),
-        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫൈൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാശ്വതമായി നീക്കം ചെയ്യപ്പെടും.",
+        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫైൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാശ്വതമായി നീക്കം ചെയ്യപ്പെടും.",
         "erased_msg": "🗑️ DPDPA 2023 പ്രകാരം നിങ്ങളുടെ ഡാറ്റ പൂർണ്ണമായി നീക്കം ചെയ്തു. വീണ്ടും തുടങ്ങാൻ /start അമർത്തുക.",
         "saved_msg": "✅ അപ്ഡേറ്റ് ചെയ്തു: <b>{val}</b>",
     },
@@ -775,6 +797,54 @@ def _parse_bool_flag(val, default: bool = True) -> bool:
     if s in ("false", "f", "0", "no", "n", "off"):
         return False
     return default
+
+
+def parse_and_validate_adult_dob(raw_dob: str, ref_date: Optional[date] = None) -> tuple[Optional[str], str]:
+    """Validates DD-MM-YYYY (or DD/MM/YYYY) date and verifies age >= 18.
+    Returns (normalized_dob_str, status_code) where status_code is 'ok', 'invalid', or 'underage'.
+    """
+    cleaned = (raw_dob or "").strip().replace("/", "-")
+    if not re.match(r"^\d{2}-\d{2}-\d{4}$", cleaned):
+        return None, "invalid"
+    try:
+        parsed_dt = datetime.strptime(cleaned, "%d-%m-%Y").date()
+    except ValueError:
+        return None, "invalid"
+
+    today = ref_date or datetime.now(IST).date()
+    if parsed_dt > today or parsed_dt.year < 1900:
+        return None, "invalid"
+
+    age = today.year - parsed_dt.year - ((today.month, today.day) < (parsed_dt.month, parsed_dt.day))
+    if age < MIN_AGE_YEARS:
+        return None, "underage"
+
+    return parsed_dt.strftime("%d-%m-%Y"), "ok"
+
+
+async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
+    """Best-effort free translation helper for two-way support forwarding/replies."""
+    src = (source_lang or "auto").split("-")[0].lower()
+    tgt = (target_lang or "en").split("-")[0].lower()
+    if not text.strip() or src == tgt:
+        return text
+    try:
+        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": text}
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params=params,
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json(content_type=None)
+                    if isinstance(data, list) and data and isinstance(data[0], list):
+                        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+                        if translated:
+                            return translated
+    except Exception as exc:
+        logger.debug("Translation helper skipped (%s -> %s): %s", src, tgt, exc)
+    return text
 
 
 def resolve_deity_image_path(target_date: Optional[date] = None) -> Optional[Path]:
@@ -894,6 +964,18 @@ async def ensure_subscribers_schema() -> None:
             username TEXT,
             preferred_language VARCHAR(8),
             message_text TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS support_tickets (
+            id SERIAL PRIMARY KEY,
+            telegram_id BIGINT NOT NULL,
+            username TEXT,
+            preferred_language VARCHAR(8),
+            original_message TEXT NOT NULL,
+            english_translation TEXT,
+            status VARCHAR(24) DEFAULT 'open',
             created_at TIMESTAMPTZ DEFAULT NOW()
         );
         """,
@@ -1609,7 +1691,7 @@ def build_location_step_text(lang: str, dob: str) -> str:
     return (
         f"{get_card_header(lang)}"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n\n"
         f"{c['step2']}"
     )
 
@@ -1620,7 +1702,7 @@ def build_rasi_step_text(lang: str, dob: str, locality: str) -> str:
     return (
         f"{get_card_header(lang)}"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n\n"
         f"✓ <b>{c['lbl_loc']}:</b> {locality}\n\n"
         f"{c['step3']}"
     )
@@ -1655,7 +1737,7 @@ def build_confirmation_payload(
         f"{hdr}"
         f"{c['confirmed_title']}\n\n"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n"
         f"✓ <b>{c['lbl_loc']}:</b> {locality}\n"
         f"✓ <b>{c['lbl_rasi']}:</b> {rasi_display}\n"
         f"✓ {c['lbl_time']}"
@@ -1687,7 +1769,7 @@ def build_profile_view_payload(
     lines = [
         f"{hdr}{c['profile_title']}\n",
         f"• <b>{c['lbl_name']}:</b> {name_val}",
-        f"• <b>{c['lbl_dob']}:</b> {dob_val}",
+        f"• <b>{c['lbl_dob']}:</b> {dob_val} (18+)",
         f"• <b>{c['lbl_lang']}:</b> {lang_label}",
         f"• <b>{c['lbl_loc']}:</b> {loc_val}",
         f"• <b>{c['lbl_rasi']}:</b> {rasi_display}",
@@ -1825,7 +1907,7 @@ async def send_welcome_video_top(update: Update, context: ContextTypes.DEFAULT_T
 
 
 # ---------------------------------------------------------------------------
-# Onboarding Handlers
+# Onboarding Handlers (With 18+ Restriction Enforcement)
 # ---------------------------------------------------------------------------
 async def start_onboarding(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     chat_id = update.effective_chat.id
@@ -1878,7 +1960,8 @@ async def set_dob_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     c = copy_for(lang)
     hdr = get_card_header(lang)
 
-    if not re.match(r"^\d{2}[-/]\d{2}[-/]\d{4}$", text):
+    dob_clean, status = parse_and_validate_adult_dob(text, datetime.now(IST).date())
+    if status == "invalid" or not dob_clean:
         warn = await update.message.reply_text(
             f"{hdr}{c['invalid_dob']}",
             parse_mode=ParseMode.HTML,
@@ -1886,7 +1969,14 @@ async def set_dob_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         track_onboarding_msg(context, warn.message_id)
         return DOB
 
-    dob_clean = text.replace("/", "-")
+    if status == "underage":
+        warn = await update.message.reply_text(
+            f"{hdr}{c['underage_18']}",
+            parse_mode=ParseMode.HTML,
+        )
+        track_onboarding_msg(context, warn.message_id)
+        return DOB
+
     context.user_data["dob"] = dob_clean
 
     kb = InlineKeyboardMarkup(
@@ -1944,7 +2034,19 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         first_name = user.first_name or ""
         username = user.username or ""
 
-        dob = context.user_data.get("dob", "Not set")
+        dob = context.user_data.get("dob", "")
+        dob_valid, dob_status = parse_and_validate_adult_dob(dob, datetime.now(IST).date())
+        if dob_status != "ok" or not dob_valid:
+            c = copy_for(lang)
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_lang"]), callback_data="back:lang")]])
+            await safe_edit_or_reply(
+                update,
+                context,
+                f"{hdr}{c['underage_18'] if dob_status == 'underage' else c['step1']}",
+                reply_markup=kb,
+            )
+            return DOB
+
         locality = context.user_data.get("locality", "Chennai")
         context.user_data["rasi"] = rasi_code
 
@@ -1953,7 +2055,7 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             first_name=first_name,
             username=username,
             lang=lang,
-            dob=dob,
+            dob=dob_valid,
             locality=locality,
             rasi=rasi_code,
             show_gold_silver=_parse_bool_flag(context.user_data.get("show_gold_silver"), True),
@@ -1967,7 +2069,7 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                 keep_msg_id=query.message.message_id,
             )
 
-        confirmation_text, kb = build_confirmation_payload(lang, dob, locality, rasi_code)
+        confirmation_text, kb = build_confirmation_payload(lang, dob_valid, locality, rasi_code)
         msg_id = await safe_edit_or_reply(update, context, confirmation_text, reply_markup=kb)
         context.user_data["pre_card_mode"] = True
         if msg_id:
@@ -1985,7 +2087,7 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
 # ---------------------------------------------------------------------------
 # Merged Profile & Preferences, Gold & Weather Toggle, Other Services,
-# In-Telegram Feedback & DPDPA
+# Two-Way Translated Support & DPDPA
 # ---------------------------------------------------------------------------
 async def _get_user_lang_and_row(telegram_id: int, fallback_lang: str = "en"):
     sub_dict = {}
@@ -2022,8 +2124,6 @@ async def _sync_pre_card_profile_and_confirmation(
     telegram_id: int,
     ephemeral_msg_ids: Optional[list[Optional[int]]] = None,
 ) -> None:
-    """In pre-card onboarding mode, updates the top confirmation message and profile view
-    in-place without generating or mutating any daily card."""
     user = update.effective_user
     chat_id = update.effective_chat.id if update.effective_chat else telegram_id
     lang, sub = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
@@ -2034,7 +2134,6 @@ async def _sync_pre_card_profile_and_confirmation(
     rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
     show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
 
-    # Keep the top Subscription Confirmed message synced in case it is distinct from the profile panel
     confirm_msg_id = context.user_data.get("confirm_msg_id")
     profile_panel_msg_id = context.user_data.get("profile_panel_msg_id")
     if confirm_msg_id and confirm_msg_id != profile_panel_msg_id:
@@ -2104,8 +2203,6 @@ async def _refresh_card_after_profile_change(
     ephemeral_msg_ids: Optional[list[Optional[int]]] = None,
     prefer_in_place: bool = False,
 ) -> None:
-    """In pre-card mode, updates the profile & top confirmation summary without touching cards.
-    Once a card has been delivered, updates the active card in-place or re-delivers it."""
     if context.user_data.get("pre_card_mode"):
         await _sync_pre_card_profile_and_confirmation(
             update=update,
@@ -2357,6 +2454,12 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
         )
         return FEEDBACK_TEXT
 
+    english_translation = (
+        await translate_text_via_google(feedback_body, lang, "en")
+        if lang != "en"
+        else feedback_body
+    )
+
     try:
         pool = await get_db_pool()
         async with pool.acquire() as conn:
@@ -2370,18 +2473,40 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 lang,
                 feedback_body,
             )
+            try:
+                await conn.execute(
+                    """
+                    INSERT INTO support_tickets (telegram_id, username, preferred_language, original_message, english_translation)
+                    VALUES ($1, $2, $3, $4, $5);
+                    """,
+                    telegram_id,
+                    username,
+                    lang,
+                    feedback_body,
+                    english_translation,
+                )
+            except Exception:
+                pass
     except Exception as exc:
         logger.warning("Support feedback DB insert notice: %s", exc)
 
     if ADMIN_SUPPORT_CHAT_ID:
         try:
+            lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
+            translation_section = (
+                f"\n🌐 <b>English Translation:</b>\n{english_translation}"
+                if lang != "en" and english_translation and english_translation != feedback_body
+                else ""
+            )
             await context.bot.send_message(
                 chat_id=int(ADMIN_SUPPORT_CHAT_ID),
                 text=(
                     f"📩 <b>AURA Help &amp; Feedback</b>\n"
                     f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
-                    f"• <b>Lang:</b> {lang}\n\n"
-                    f"{feedback_body}"
+                    f"• <b>Lang:</b> {lang_eng_name} ({lang})\n\n"
+                    f"<b>Original Message:</b>\n{feedback_body}"
+                    f"{translation_section}\n\n"
+                    f"<i>Reply to this message or use /reply {telegram_id} &lt;message&gt;</i>"
                 ),
                 parse_mode=ParseMode.HTML,
             )
@@ -2396,6 +2521,76 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
         reply_markup=kb,
     )
     return ConversationHandler.END
+
+
+def _extract_target_uid_from_admin_reply(update: Update) -> Optional[int]:
+    msg = update.message
+    if not msg or not msg.reply_to_message:
+        return None
+    ref_text = msg.reply_to_message.text or msg.reply_to_message.caption or ""
+    match = re.search(r"User ID:\s*(\d+)", ref_text)
+    if match:
+        return int(match.group(1))
+    return None
+
+
+async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not ADMIN_SUPPORT_CHAT_ID or str(update.effective_chat.id) != str(ADMIN_SUPPORT_CHAT_ID):
+        return
+    if not context.args or len(context.args) < 2:
+        await update.message.reply_text("Usage: /reply <telegram_id> <English message>")
+        return
+    try:
+        target_uid = int(context.args[0])
+    except ValueError:
+        await update.message.reply_text("Invalid telegram_id.")
+        return
+
+    english_reply = " ".join(context.args[1:]).strip()
+    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
+    localized_reply = (
+        await translate_text_via_google(english_reply, "en", user_lang)
+        if user_lang != "en"
+        else english_reply
+    )
+    try:
+        await context.bot.send_message(
+            chat_id=target_uid,
+            text=f"💬 <b>AURA Support Reply:</b>\n{localized_reply}",
+            parse_mode=ParseMode.HTML,
+        )
+        await update.message.reply_text(f"✅ Sent to {target_uid} ({user_lang}).")
+    except Exception as exc:
+        await update.message.reply_text(f"⚠️ Failed to send to {target_uid}: {exc}")
+
+
+async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not ADMIN_SUPPORT_CHAT_ID or not update.message:
+        return
+    if str(update.effective_chat.id) != str(ADMIN_SUPPORT_CHAT_ID):
+        return
+    target_uid = _extract_target_uid_from_admin_reply(update)
+    if not target_uid:
+        return
+    english_reply = (update.message.text or "").strip()
+    if not english_reply:
+        return
+
+    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
+    localized_reply = (
+        await translate_text_via_google(english_reply, "en", user_lang)
+        if user_lang != "en"
+        else english_reply
+    )
+    try:
+        await context.bot.send_message(
+            chat_id=target_uid,
+            text=f"💬 <b>AURA Support Reply:</b>\n{localized_reply}",
+            parse_mode=ParseMode.HTML,
+        )
+        await update.message.reply_text(f"✅ Delivered reply to user {target_uid} ({user_lang}).")
+    except Exception as exc:
+        await update.message.reply_text(f"⚠️ Failed to deliver reply to {target_uid}: {exc}")
 
 
 async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2540,6 +2735,11 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
 
 async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if ADMIN_SUPPORT_CHAT_ID and str(update.effective_chat.id) == str(ADMIN_SUPPORT_CHAT_ID):
+        if update.message and update.message.reply_to_message:
+            await admin_reply_to_forwarded_message(update, context)
+            return ConversationHandler.END
+
     if context.user_data.get("awaiting_feedback"):
         return await save_help_feedback_message(update, context)
 
@@ -2558,7 +2758,8 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
     retry_kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_profile"]), callback_data="back:profile")]])
 
     if field == "dob":
-        if not re.match(r"^\d{2}[-/]\d{2}[-/]\d{4}$", raw):
+        dob_clean, status = parse_and_validate_adult_dob(raw, datetime.now(IST).date())
+        if status == "invalid" or not dob_clean:
             warn = await update.message.reply_text(
                 f"{hdr}{c['invalid_dob']}",
                 parse_mode=ParseMode.HTML,
@@ -2566,7 +2767,15 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
             )
             track_ephemeral_edit_msg(context, warn.message_id)
             return EDIT_VALUE
-        clean_val = raw.replace("/", "-")
+        if status == "underage":
+            warn = await update.message.reply_text(
+                f"{hdr}{c['underage_18']}",
+                parse_mode=ParseMode.HTML,
+                reply_markup=retry_kb,
+            )
+            track_ephemeral_edit_msg(context, warn.message_id)
+            return EDIT_VALUE
+        clean_val = dob_clean
         context.user_data["dob"] = clean_val
     elif field == "locality":
         if len(raw) < 2:
@@ -2721,7 +2930,9 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
 
 
 # ---------------------------------------------------------------------------
-# Instant Sample Card, 04:30 AM IST Scheduler, Rating, Translate & Erasure
+# Instant Sample Card, Rating, Translate & Erasure
+# (Daily 04:30 AM IST delivery is owned exclusively by build_daily_cache.py
+#  + broadcast_daily.py)
 # ---------------------------------------------------------------------------
 def _build_card_message_from_cache(
     cache: dict,
@@ -2839,74 +3050,6 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
     _record_card_message_id(chat_id, None, context=context)
 
 
-async def scheduled_0430_ist_card_job(context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Runs daily at 04:30 AM IST to deliver today's card and clear out older cards."""
-    today_ist = datetime.now(IST).date()
-    logger.info("Running scheduled 04:30 AM IST daily card job for edition_date=%s", today_ist)
-
-    try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            subscribers = await conn.fetch(
-                "SELECT * FROM subscribers WHERE COALESCE(is_active, TRUE) = TRUE;"
-            )
-            cache_rows = await conn.fetch(
-                "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
-                today_ist,
-            )
-            if not cache_rows:
-                cache_rows = await conn.fetch(
-                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 30;"
-                )
-    except Exception as exc:
-        logger.exception("Scheduled 04:30 AM IST DB read failed: %s", exc)
-        return
-
-    cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in cache_rows}
-
-    for row in subscribers:
-        sub = record_to_dict(row)
-        telegram_id = sub.get("telegram_id")
-        if not telegram_id:
-            continue
-
-        try:
-            async with pool.acquire() as conn:
-                inserted = await conn.fetchval(
-                    """
-                    INSERT INTO daily_deliveries (telegram_id, edition_date)
-                    VALUES ($1, $2)
-                    ON CONFLICT (telegram_id, edition_date) DO NOTHING
-                    RETURNING telegram_id;
-                    """,
-                    telegram_id,
-                    today_ist,
-                )
-                if not inserted:
-                    continue
-
-            lang = sub.get("preferred_language") or "en"
-            rasi = (sub.get("rasi") or "mesham").lower()
-            raw_loc = sub.get("locality") or sub.get("city") or "chennai"
-            city = normalize_city_key(raw_loc)
-            show_gold, show_weather = _resolve_gold_weather_flags(sub, None)
-
-            await deliver_card_to_chat(
-                bot=context.bot,
-                chat_id=int(telegram_id),
-                telegram_id=int(telegram_id),
-                lang=lang,
-                rasi=rasi,
-                city=city,
-                target_date=today_ist,
-                cache=cache,
-                show_gold_silver=show_gold,
-                show_weather=show_weather,
-            )
-        except Exception as exc:
-            logger.warning("Failed to deliver 04:30 AM IST card to uid=%s: %s", telegram_id, exc)
-
-
 async def rating_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if not query or not query.data:
@@ -3005,6 +3148,7 @@ async def delete_data_command(update: Update, context: ContextTypes.DEFAULT_TYPE
             await conn.execute("DELETE FROM subscribers WHERE telegram_id = $1;", telegram_id)
             await conn.execute("DELETE FROM support_feedback WHERE telegram_id = $1;", telegram_id)
             try:
+                await conn.execute("DELETE FROM support_tickets WHERE telegram_id = $1;", telegram_id)
                 await conn.execute("DELETE FROM message_ratings WHERE telegram_id = $1;", telegram_id)
                 await conn.execute("DELETE FROM daily_deliveries WHERE telegram_id = $1;", telegram_id)
             except Exception:
@@ -3031,6 +3175,7 @@ async def delete_data_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             await conn.execute("DELETE FROM subscribers WHERE telegram_id = $1;", telegram_id)
             await conn.execute("DELETE FROM support_feedback WHERE telegram_id = $1;", telegram_id)
             try:
+                await conn.execute("DELETE FROM support_tickets WHERE telegram_id = $1;", telegram_id)
                 await conn.execute("DELETE FROM message_ratings WHERE telegram_id = $1;", telegram_id)
                 await conn.execute("DELETE FROM daily_deliveries WHERE telegram_id = $1;", telegram_id)
             except Exception:
@@ -3045,7 +3190,7 @@ async def delete_data_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
 
 # ---------------------------------------------------------------------------
-# Health Check & Polling Runner (Render)
+# Health Check & Polling Runner (Render — Dedicated to Live Chat & Cards)
 # ---------------------------------------------------------------------------
 async def health_handler(request: web.Request) -> web.Response:
     return web.json_response({"status": "ok", "service": "aura-telegram-bot"})
@@ -3053,15 +3198,10 @@ async def health_handler(request: web.Request) -> web.Response:
 
 async def post_init(application: Application) -> None:
     await ensure_subscribers_schema()
-    if application.job_queue:
-        application.job_queue.run_daily(
-            scheduled_0430_ist_card_job,
-            time=DAILY_DELIVERY_TIME_IST,
-            name="aura_daily_0430_ist_card",
-        )
-        logger.info("Scheduled daily 04:30 AM IST card delivery job.")
-    else:
-        logger.warning("JobQueue not available; install python-telegram-bot[job-queue] for 04:30 AM IST schedule.")
+    logger.info(
+        "Render bot initialized for live chat, UI panels & instant cards "
+        "(04:30 AM IST morning broadcast owned by build_daily_cache.py + broadcast_daily.py)."
+    )
 
 
 def build_application() -> Application:
@@ -3129,6 +3269,7 @@ def build_application() -> Application:
 
     # Primary conversation & fallback handlers in group=0
     app.add_handler(conv, group=0)
+    app.add_handler(CommandHandler("reply", admin_reply_command), group=0)
     app.add_handler(CallbackQueryHandler(start_edit_field, pattern=r"^editfield:"), group=0)
     app.add_handler(CallbackQueryHandler(finish_edit_callback, pattern=r"^editval_(lang|rasi):"), group=0)
     app.add_handler(CommandHandler("delete_data", delete_data_command), group=0)
