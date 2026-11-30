@@ -122,6 +122,202 @@ LANG_NAMES_ENGLISH = {
     "ml": "Malayalam",
 }
 
+# Curated locality/city map (lowercase key -> {lang_code: localized_name})
+CURATED_LOCALITY_TRANSLATIONS: dict[str, dict[str, str]] = {
+    "chennai": {
+        "en": "Chennai",
+        "ta": "சென்னை",
+        "hi": "चेन्नई",
+        "te": "చెన్నై",
+        "kn": "ಚೆನ್ನೈ",
+        "ml": "ചെന്നൈ",
+    },
+    "madras": {
+        "en": "Chennai",
+        "ta": "சென்னை",
+        "hi": "चेन्नई",
+        "te": "చెన్నై",
+        "kn": "ಚೆನ್ನೈ",
+        "ml": "ചെന്നൈ",
+    },
+    "mumbai": {
+        "en": "Mumbai",
+        "ta": "மும்பை",
+        "hi": "मुंबई",
+        "te": "ముంబై",
+        "kn": "ಮುಂಬೈ",
+        "ml": "മുംബൈ",
+    },
+    "bombay": {
+        "en": "Mumbai",
+        "ta": "மும்பை",
+        "hi": "मुंबई",
+        "te": "ముంబై",
+        "kn": "ಮುಂಬೈ",
+        "ml": "മുംബൈ",
+    },
+    "delhi": {
+        "en": "Delhi",
+        "ta": "டெல்லி",
+        "hi": "दिल्ली",
+        "te": "ఢిల్లీ",
+        "kn": "ದೆಹಲಿ",
+        "ml": "ഡൽഹി",
+    },
+    "new delhi": {
+        "en": "New Delhi",
+        "ta": "புது தில்லி",
+        "hi": "नई दिल्ली",
+        "te": "న్యూ ఢిల్లీ",
+        "kn": "ನವದೆಹಲಿ",
+        "ml": "ന്യൂഡൽഹി",
+    },
+    "bengaluru": {
+        "en": "Bengaluru",
+        "ta": "பெங்களூரு",
+        "hi": "बेंगलुरु",
+        "te": "బెంగళూరు",
+        "kn": "ಬೆಂಗಳೂರು",
+        "ml": "ബെംഗളൂരു",
+    },
+    "bangalore": {
+        "en": "Bengaluru",
+        "ta": "பெங்களூரு",
+        "hi": "बेंगलुरु",
+        "te": "బెంగళూరు",
+        "kn": "ಬೆಂಗಳೂರು",
+        "ml": "ബെംഗളൂരു",
+    },
+    "hyderabad": {
+        "en": "Hyderabad",
+        "ta": "ஹைதராபாத்",
+        "hi": "हैदराबाद",
+        "te": "హైదరాబాద్",
+        "kn": "ಹೈದರಾಬಾದ್",
+        "ml": "ഹൈദരാബാദ്",
+    },
+    "kolkata": {
+        "en": "Kolkata",
+        "ta": "கொல்கத்தா",
+        "hi": "कोलकाता",
+        "te": "కోల్‌కతా",
+        "kn": "ಕೋಲ್ಕತ್ತಾ",
+        "ml": "കൊൽക്കത്ത",
+    },
+    "pune": {
+        "en": "Pune",
+        "ta": "புனே",
+        "hi": "पुणे",
+        "te": "పూణే",
+        "kn": "ಪುಣೆ",
+        "ml": "പൂനെ",
+    },
+    "ahmedabad": {
+        "en": "Ahmedabad",
+        "ta": "அகமதாபாத்",
+        "hi": "अहमदाबाद",
+        "te": "అహ్మదాబాద్",
+        "kn": "ಅಹಮದಾಬಾದ್",
+        "ml": "അഹമ്മദാബാദ്",
+    },
+    "kochi": {
+        "en": "Kochi",
+        "ta": "கொச்சி",
+        "hi": "कोच्चि",
+        "te": "కొచ్చి",
+        "kn": "ಕೊಚ್ಚಿ",
+        "ml": "കൊച്ചി",
+    },
+    "cochin": {
+        "en": "Kochi",
+        "ta": "கொச்சி",
+        "hi": "कोच्चि",
+        "te": "కొచ్చి",
+        "kn": "ಕೊಚ್ಚಿ",
+        "ml": "കൊച്ചി",
+    },
+    "coimbatore": {
+        "en": "Coimbatore",
+        "ta": "கோயம்புத்தூர்",
+        "hi": "कोयंबटूर",
+        "te": "కోయంబత్తూర్",
+        "kn": "ಕೊಯಮತ್ತೂರು",
+        "ml": "കോയമ്പത്തൂർ",
+    },
+    "madurai": {
+        "en": "Madurai",
+        "ta": "மதுரை",
+        "hi": "मदुरै",
+        "te": "మదురై",
+        "kn": "ಮಧುರೈ",
+        "ml": "മധുരൈ",
+    },
+    "trichy": {
+        "en": "Trichy",
+        "ta": "திருச்சி",
+        "hi": "त्रिची",
+        "te": "తిరుచ్చి",
+        "kn": "ತಿರುಚ್ಚಿ",
+        "ml": "തിരുച്ചി",
+    },
+    "tiruchirappalli": {
+        "en": "Tiruchirappalli",
+        "ta": "திருச்சிராப்பள்ளி",
+        "hi": "तिरुचिरापल्ली",
+        "te": "తిరుచిరాపల్లి",
+        "kn": "ತಿರುಚಿರಾಪಳ್ಳಿ",
+        "ml": "തിരുച്ചിറപ്പള്ളി",
+    },
+    "salem": {
+        "en": "Salem",
+        "ta": "சேலம்",
+        "hi": "सलेम",
+        "te": "సేలం",
+        "kn": "ಸೇಲಂ",
+        "ml": "സേലം",
+    },
+    "tirunelveli": {
+        "en": "Tirunelveli",
+        "ta": "திருநெல்வேலி",
+        "hi": "तिरुनेलवेली",
+        "te": "తిరునెల్వేలి",
+        "kn": "ತಿರುನಲ್ವೇಲಿ",
+        "ml": "തിരുനെൽവേലി",
+    },
+    "adyar": {
+        "en": "Adyar",
+        "ta": "அடையாறு",
+        "hi": "अड्यार",
+        "te": "అడయార్",
+        "kn": "ಅಡ್ಯಾರ್",
+        "ml": "അഡയാർ",
+    },
+    "bandra": {
+        "en": "Bandra",
+        "ta": "பாந்த்ரா",
+        "hi": "बांद्रा",
+        "te": "బాంద్రా",
+        "kn": "ಬಾಂದ್ರಾ",
+        "ml": "ബാന്ദ്ര",
+    },
+    "connaught place": {
+        "en": "Connaught Place",
+        "ta": "கன்னாட் பிளேஸ்",
+        "hi": "कनॉट प्लेस",
+        "te": "కన్నాట్ ప్లేస్",
+        "kn": "ಕನ್ನಾಟ್ ಪ್ಲೇಸ್",
+        "ml": "കൊണാട്ട് പ്ലേസ്",
+    },
+    "indiranagar": {
+        "en": "Indiranagar",
+        "ta": "இந்திரா நகர்",
+        "hi": "इंदिरानगर",
+        "te": "ఇందిరానగర్",
+        "kn": "ಇಂದಿರಾನಗರ",
+        "ml": "ഇന്ദിരാനഗർ",
+    },
+}
+
 WOW_LABELS = {
     "en": "WoW [Words of Wisdom]",
     "ta": "WoW [ஞான மொழிகள்]",
@@ -886,10 +1082,22 @@ async def translate_text_via_google(text: str, source_lang: str, target_lang: st
     return text
 
 
+def _lookup_curated_locality_part(part: str, target_lang: str) -> Optional[str]:
+    normalized = re.sub(r"\s+", " ", (part or "").strip().lower())
+    if not normalized:
+        return None
+    entry = CURATED_LOCALITY_TRANSLATIONS.get(normalized)
+    if entry:
+        return entry.get(target_lang) or entry.get("en")
+    return None
+
+
 async def render_localized_locality(raw_locality: Optional[str], target_lang: str) -> str:
-    """Renders locality/city cleanly in target_lang without getting stuck in a previous language script."""
+    """Renders locality/city cleanly in target_lang using curated mappings first, then translation fallback."""
     base_val = (raw_locality or "Chennai").strip() or "Chennai"
     tgt = (target_lang or "en").split("-")[0].lower()
+    if tgt not in LANGUAGES:
+        tgt = "en"
 
     cache_key = (base_val, tgt)
     if cache_key in LOCALITY_TRANSLATION_CACHE:
@@ -897,7 +1105,10 @@ async def render_localized_locality(raw_locality: Optional[str], target_lang: st
 
     parts = [p.strip() for p in base_val.split(",") if p.strip()]
     if not parts:
-        return base_val
+        curated_full = _lookup_curated_locality_part(base_val, tgt)
+        result = curated_full or base_val
+        LOCALITY_TRANSLATION_CACHE[cache_key] = result
+        return result
 
     localized_parts: list[str] = []
     for part in parts:
@@ -905,8 +1116,19 @@ async def render_localized_locality(raw_locality: Optional[str], target_lang: st
         if part_key in LOCALITY_TRANSLATION_CACHE:
             localized_parts.append(LOCALITY_TRANSLATION_CACHE[part_key])
             continue
-        translated = await translate_text_via_google(part, "auto", tgt)
-        clean_part = (translated or part).strip() or part
+
+        curated = _lookup_curated_locality_part(part, tgt)
+        if curated:
+            LOCALITY_TRANSLATION_CACHE[part_key] = curated
+            localized_parts.append(curated)
+            continue
+
+        if tgt == "en":
+            clean_part = part.title() if part.islower() else part
+        else:
+            translated = await translate_text_via_google(part, "auto", tgt)
+            clean_part = (translated or part).strip() or part
+
         LOCALITY_TRANSLATION_CACHE[part_key] = clean_part
         localized_parts.append(clean_part)
 
@@ -1806,13 +2028,15 @@ def build_welcome_dob_text(first_name: str, lang: str = "en") -> str:
     )
 
 
-def build_location_step_text(lang: str, dob: str) -> str:
+def build_location_step_text(lang: str, dob: str, display_loc: Optional[str] = None) -> str:
     c = copy_for(lang)
     lang_label = LANGUAGES.get(lang, "English")
+    loc_line = f"✓ <b>{c['lbl_loc']}:</b> {display_loc}\n\n" if display_loc else ""
     return (
         f"{get_card_header(lang)}"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n\n"
         f"✓ <b>{c['lbl_dob']}:</b> {dob}\n\n"
+        f"{loc_line}"
         f"{c['step2']}"
     )
 
@@ -2138,6 +2362,7 @@ async def set_location_message(update: Update, context: ContextTypes.DEFAULT_TYP
     context.user_data["locality"] = locality
     dob = context.user_data.get("dob", "")
     display_loc = await render_localized_locality(locality, lang)
+    context.user_data["localized_locality"] = display_loc
 
     sent = await update.message.reply_text(
         build_rasi_step_text(lang, dob, display_loc),
@@ -2200,6 +2425,7 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             )
 
         display_loc = await render_localized_locality(locality, lang)
+        context.user_data["localized_locality"] = display_loc
         confirmation_text, kb = build_confirmation_payload(lang, dob_valid, display_loc, rasi_code)
         msg_id = await safe_edit_or_reply(update, context, confirmation_text, reply_markup=kb)
         context.user_data["pre_card_mode"] = True
@@ -2263,6 +2489,7 @@ async def _sync_pre_card_profile_and_confirmation(
     dob_val = sub.get("dob") or context.user_data.get("dob") or "Not set"
     raw_loc = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
     loc_val = await render_localized_locality(raw_loc, lang)
+    context.user_data["localized_locality"] = loc_val
     rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
     show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
 
@@ -2366,6 +2593,8 @@ async def _refresh_card_after_profile_change(
     lang = sub.get("preferred_language") or context.user_data.get("lang") or "en"
     rasi = (sub.get("rasi") or context.user_data.get("rasi") or "mesham").lower()
     raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
+    loc_val = await render_localized_locality(raw_loc, lang)
+    context.user_data["localized_locality"] = loc_val
     city = normalize_city_key(raw_loc)
     show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
@@ -2439,6 +2668,7 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
             or "Chennai"
         )
         loc_val = await render_localized_locality(raw_loc, lang)
+        context.user_data["localized_locality"] = loc_val
         rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
         show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
 
@@ -2633,7 +2863,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
             translation_section = (
                 f"\n🌐 <b>English Translation:</b>\n{english_translation}"
-                if lang != "en" and english_translation and english_translation != feedback_body
+                if lang != "en" and english_translation
                 else ""
             )
             await context.bot.send_message(
@@ -2659,6 +2889,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             )
 
     context.user_data.pop("awaiting_feedback", None)
+    context.user_data.pop("editing_field", None)
     kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data="back:card")]])
     status_note = ""
     if forward_failed_reason:
@@ -2691,6 +2922,7 @@ async def _deliver_bilingual_support_reply(
     if user_lang != "en":
         localized_reply = await translate_text_via_google(english_reply, "en", user_lang)
         if localized_reply and localized_reply.strip() != english_reply.strip():
+            # Regional language first, followed by English
             body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
         else:
             body = english_reply
@@ -2734,11 +2966,20 @@ async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes
         return
     if update.effective_chat.id != admin_chat_id:
         return
-    target_uid = _extract_target_uid_from_admin_reply(update)
-    if not target_uid:
+    if not update.message.reply_to_message:
         return
+
     english_reply = (update.message.text or "").strip()
     if not english_reply:
+        await update.message.reply_text("⚠️ Please type a non-empty text reply when replying to a support ticket.")
+        return
+
+    target_uid = _extract_target_uid_from_admin_reply(update)
+    if not target_uid:
+        await update.message.reply_text(
+            "⚠️ Could not find a valid User ID on the replied message. "
+            "Reply directly to a forwarded 'AURA Help & Feedback' message or use /reply <telegram_id> <message>."
+        )
         return
 
     ok, user_lang, err = await _deliver_bilingual_support_reply(context.bot, target_uid, english_reply)
@@ -2752,6 +2993,8 @@ async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     query = update.callback_query
     if query:
         await query.answer()
+    context.user_data.pop("editing_field", None)
+    context.user_data.pop("awaiting_feedback", None)
     telegram_id = query.from_user.id if query else update.effective_user.id
     lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
     c = copy_for(lang)
@@ -2771,6 +3014,8 @@ async def confirm_delete_callback(update: Update, context: ContextTypes.DEFAULT_
     query = update.callback_query
     if query:
         await query.answer()
+    context.user_data.pop("editing_field", None)
+    context.user_data.pop("awaiting_feedback", None)
     telegram_id = query.from_user.id if query else update.effective_user.id
     lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
     c = copy_for(lang)
@@ -2870,6 +3115,7 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
     context.user_data["profile_dirty"] = True
     context.user_data.pop("editing_field", None)
+    context.user_data.pop("awaiting_feedback", None)
     c = copy_for(lang_out)
     hdr = get_card_header(lang_out)
 
@@ -2951,6 +3197,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
         clean_val = raw
         context.user_data["locality"] = clean_val
         display_val = await render_localized_locality(clean_val, lang)
+        context.user_data["localized_locality"] = display_val
     else:
         clean_val = raw[:80] or (update.effective_user.first_name or "Friend")
         context.user_data["first_name"] = clean_val
@@ -3004,6 +3251,7 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
         dob_val = sub.get("dob") or context.user_data.get("dob") or "Not set"
         raw_loc = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
         loc_val = await render_localized_locality(raw_loc, lang)
+        context.user_data["localized_locality"] = loc_val
         rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
         conf_text, conf_kb = build_confirmation_payload(lang, dob_val, loc_val, rasi_code)
         msg_id = await safe_edit_or_reply(
@@ -3075,14 +3323,16 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
     if target == "location":
         dob = context.user_data.get("dob", "")
         raw_loc = context.user_data.get("locality", "")
-        display_loc = await render_localized_locality(raw_loc, lang) if raw_loc else ""
+        display_loc = await render_localized_locality(raw_loc, lang) if raw_loc else None
+        if display_loc:
+            context.user_data["localized_locality"] = display_loc
         kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton(bold_btn(c["back_dob"]), callback_data="back:dob")]]
         )
         await safe_edit_or_reply(
             update,
             context,
-            build_location_step_text(lang, dob) if not display_loc else build_location_step_text(lang, dob),
+            build_location_step_text(lang, dob, display_loc=display_loc),
             reply_markup=kb,
         )
         return LOCATION
