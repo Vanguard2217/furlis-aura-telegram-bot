@@ -64,6 +64,26 @@ DAY_DEITY_FILENAMES = {
     6: ["sun_surya.png", "sun_deity.png"],
 }
 
+DAY_NAMES_LOWER = {
+    0: "monday",
+    1: "tuesday",
+    2: "wednesday",
+    3: "thursday",
+    4: "friday",
+    5: "saturday",
+    6: "sunday",
+}
+
+DAY_SHORT_LOWER = {
+    0: "mon",
+    1: "tue",
+    2: "wed",
+    3: "thu",
+    4: "fri",
+    5: "sat",
+    6: "sun",
+}
+
 IST = timezone(timedelta(hours=5, minutes=30))
 POST_EDIT_CONFIRM_DELAY_SEC = 1.2
 MIN_AGE_YEARS = 18
@@ -154,7 +174,7 @@ RASI_SYMBOLS = {
     "kadagam": ("🦀", "♋"),
     "simmam": ("🦁", "♌"),
     "kanni": ("🌾", "♍"),
-    "thulam": ("⚖️", ""),
+    "thulam": ("⚖️", "♎"),
     "vrischikam": ("🦂", "♏"),
     "dhanusu": ("🏹", "♐"),
     "magaram": ("🐐", "♑"),
@@ -238,9 +258,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 Weather [Plan Your Day]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>Step 1 of 3</b> — Enter your Date of Birth (<code>18+</code> only, e.g., <code>15-08-1985</code>):",
+        "step1": "<b>Step 1 of 3</b> — Enter your Date of Birth (e.g., <code>15-08-1985</code>):",
         "invalid_dob": "Please enter a valid Date of Birth in <code>DD-MM-YYYY</code> format (e.g., <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ Restriction:</b> AURA is available only for users aged <b>18 and above</b>. Please re-enter an eligible Date of Birth (<code>DD-MM-YYYY</code>) if entered by mistake.",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.",
         "step2": (
             "<b>Step 2 of 3</b> — Enter your Locality &amp; City (or just your City):\n"
             "<i>Example: <code>Bandra, Mumbai</code> or <code>Connaught Place, Delhi</code> or <code>Indiranagar, Bangalore</code> or <code>Adyar, Chennai</code> (<code>Mumbai</code> or <code>Delhi</code> or <code>Bangalore</code> or <code>Chennai</code>).\n"
@@ -291,7 +311,7 @@ WELCOME_COPY = {
         "profile_title": "👤 <b>Your Profile &amp; Preferences</b>",
         "other_title": "📣 <b>Other Services</b>",
         "other_body": "• Daily Panchang, Rasi, Gold Rate / Silver Rate &amp; Local Weather telemetry.\n• Tap below to return to your daily card.",
-        "help_title": "💬 <b>Help &amp; Feedback</b>",
+        "help_title": "💬 <b>Help & Feedback</b>",
         "help_prompt": "Type your feedback, question, or support request right here in chat and send it.",
         "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged for our team.",
         "dpdpa_title": "🔒 <b>Privacy &amp; Data (DPDPA 2023)</b>",
@@ -314,9 +334,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 வானிலை [உங்கள் நாளைத் திட்டமிடுங்கள்]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>படி 1 / 3</b> — உங்கள் பிறந்த தேதியை உள்ளிடவும் (<b>18+ வயதினருக்கு மட்டும்</b>, உதா: <code>15-08-1985</code>):",
+        "step1": "<b>படி 1 / 3</b> — உங்கள் பிறந்த தேதியை உள்ளிடவும் (உதா: <code>15-08-1985</code>):",
         "invalid_dob": "சரியான பிறந்த தேதியை <code>DD-MM-YYYY</code> வடிவில் உள்ளிடவும் (உதா: <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ கட்டுப்பாடு:</b> AURA சேவை <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு</b> மட்டுமே. தவறுதலாக உள்ளிடப்பட்டிருந்தால் சரியான பிறந்த தேதியை (<code>DD-MM-YYYY</code>) உள்ளிடவும்.",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.\n⚠️ <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு மட்டுமே</b> இந்தச் சேவை கிடைக்கும்.",
         "step2": (
             "<b>படி 2 / 3</b> — உங்கள் பகுதி மற்றும் நகரத்தை உள்ளிடவும் (அல்லது நகரம் மட்டும்):\n"
             "<i>உதாரணம்: <code>பாந்த்ரா, மும்பை</code> அல்லது <code>கன்னாட் பிளேஸ், டெல்லி</code> அல்லது <code>இந்திரா நகர், பெங்களூரு</code> அல்லது <code>அடையாறு, சென்னை</code> (<code>மும்பை</code> அல்லது <code>டெல்லி</code> அல்லது <code>பெங்களூரு</code> அல்லது <code>சென்னை</code>).\n"
@@ -390,9 +410,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 मौसम [दिन की योजना]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>चरण 1 / 3</b> — अपनी जन्म तिथि दर्ज करें (केवल <b>18+</b> के लिए, उदा: <code>15-08-1985</code>):",
+        "step1": "<b>चरण 1 / 3</b> — अपनी जन्म तिथि दर्ज करें (उदा: <code>15-08-1985</code>):",
         "invalid_dob": "कृपया <code>DD-MM-YYYY</code> प्रारूप में मान्य जन्म तिथि दर्ज करें (उदा: <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ प्रतिबंध:</b> AURA केवल <b>18 वर्ष और उससे अधिक आयु</b> के उपयोगकर्ताओं के लिए उपलब्ध है। यदि त्रुटि हुई हो तो सही जन्म तिथि (<code>DD-MM-YYYY</code>) दर्ज करें।",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.\n⚠️ यह सेवा केवल <b>18 वर्ष और उससे अधिक आयु</b> के उपयोगकर्ताओं के लिए उपलब्ध है।",
         "step2": (
             "<b>चरण 2 / 3</b> — अपना क्षेत्र और शहर दर्ज करें (या केवल शहर):\n"
             "<i>उदाहरण: <code>बांद्रा, मुंबई</code> या <code>कनॉट प्लेस, दिल्ली</code> या <code>इंदिरानगर, बेंगलुरु</code> या <code>अड्यार, चेन्नई</code> (<code>मुंबई</code> या <code>दिल्ली</code> या <code>बेंगलुरु</code> या <code>चेन्नई</code>).\n"
@@ -466,9 +486,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 వాతావరణం [రోజు ప్రణాళిక]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>దశ 1 / 3</b> — మీ పుట్టిన తేదీని నమోదు చేయండి (<b>18+</b> మాత్రమే, ఉదా: <code>15-08-1985</code>):",
+        "step1": "<b>దశ 1 / 3</b> — మీ పుట్టిన తేదీని నమోదు చేయండి (ఉదా: <code>15-08-1985</code>):",
         "invalid_dob": "దయచేసి <code>DD-MM-YYYY</code> రూపంలో సరైన పుట్టిన తేదీని నమోదు చేయండి (ఉదా: <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ పరిమితి:</b> AURA సేవ <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు</b> ఉన్నవారికి మాత్రమే. పొరపాటున నమోదు చేస్తే సరైన పుట్టిన తేదీని (<code>DD-MM-YYYY</code>) ఇవ్వండి.",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.\n⚠️ ఈ సేవ <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు</b> ఉన్న వినియోగదారులకు మాత్రమే అందుబాటులో ఉంది.",
         "step2": (
             "<b>దశ 2 / 3</b> — మీ ప్రాంతం మరియు నగరాన్ని నమోదు చేయండి (లేదా నగరం మాత్రమే):\n"
             "<i>ఉదాహరణ: <code>బాంద్రా, ముంబై</code> లేదా <code>కన్నాట్ ప్లేస్, ఢిల్లీ</code> లేదా <code>ఇందిరానగర్, బెంగళూరు</code> లేదా <code>అడయార్, చెన్నై</code> (<code>ముంబై</code> లేదా <code>ఢిల్లీ</code> లేదా <code>బెంగళూరు</code> లేదా <code>చెన్నై</code>).\n"
@@ -542,9 +562,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 ಹವಾಮಾನ [ದಿನದ ಯೋಜನೆ]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>ಹಂತ 1 / 3</b> — ನಿಮ್ಮ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (<b>18+</b> ಮಾತ್ರ, ಉದಾ: <code>15-08-1985</code>):",
+        "step1": "<b>ಹಂತ 1 / 3</b> — ನಿಮ್ಮ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: <code>15-08-1985</code>):",
         "invalid_dob": "ದಯವಿಟ್ಟು <code>DD-MM-YYYY</code> ನಮೂನೆಯಲ್ಲಿ ಸರಿಯಾದ ಜನ್ಮ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ (ಉದಾ: <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ ನಿರ್ಬಂಧ:</b> AURA ಸೇವೆಯು <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ</b> ಮಾತ್ರ. ತಪ್ಪಾಗಿ ನಮೂದಿಸಿದ್ದರೆ ಸರಿಯಾದ ಜನ್ಮ ದಿನಾಂಕವನ್ನು (<code>DD-MM-YYYY</code>) ನೀಡಿ.",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.\n⚠️ ಈ ಸೇವೆಯು <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ</b> ಮಾತ್ರ ಲಭ್ಯವಿದೆ.",
         "step2": (
             "<b>ಹಂತ 2 / 3</b> — ನಿಮ್ಮ ಪ್ರದೇಶ ಮತ್ತು ನಗರವನ್ನು ನಮೂದಿಸಿ (ಅಥವಾ ನಗರ ಮಾತ್ರ):\n"
             "<i>ಉದಾಹರಣೆ: <code>ಬಾಂದ್ರಾ, ಮುಂಬೈ</code> ಅಥವಾ <code>ಕನ್ನಾಟ್ ಪ್ಲೇಸ್, ದೆಹಲಿ</code> ಅಥವಾ <code>ಇಂದಿರಾನಗರ, ಬೆಂಗಳೂರು</code> ಅಥವಾ <code>ಅಡ್ಯಾರ್, ಚೆನ್ನೈ</code> (<code>ಮುಂಬೈ</code> ಅಥವಾ <code>ದೆಹಲಿ</code> ಅಥವಾ <code>ಬೆಂಗಳೂರು</code> ಅಥವಾ <code>ಚೆನ್ನೈ</code>).\n"
@@ -618,9 +638,9 @@ WELCOME_COPY = {
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
         "b5": "• 🌦 കാലാവസ്ഥ [ദിവസ ആസൂത്രണം]",
         "b6": "• 🌟 {quote}",
-        "step1": "<b>ഘട്ടം 1 / 3</b> — നിങ്ങളുടെ ജനനത്തീയതി നൽകുക (<b>18+</b> മാത്രം, ഉദാ: <code>15-08-1985</code>):",
+        "step1": "<b>ഘട്ടം 1 / 3</b> — നിങ്ങളുടെ ജനനത്തീയതി നൽകുക (ഉദാ: <code>15-08-1985</code>):",
         "invalid_dob": "ദയവായി <code>DD-MM-YYYY</code> മാതൃകയിൽ ശരിയായ ജനനത്തീയതി നൽകുക (ഉദാ: <code>15-08-1985</code>):",
-        "underage_18": "🔞 <b>18+ നിയന്ത്രണം:</b> AURA സേവനം <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക്</b> മാത്രമാണ്. തെറ്റായി നൽകിയതാണെങ്കിൽ ശരിയായ ജനനത്തീയതി (<code>DD-MM-YYYY</code>) നൽകുക.",
+        "underage_18": "⚠️ This service is only available for users aged 18 and above.\n⚠️ ഈ സേവനം <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക്</b> മാത്രമാണ് ലഭ്യമായത്.",
         "step2": (
             "<b>ഘട്ടം 2 / 3</b> — നിങ്ങളുടെ പ്രദേശവും നഗരവും നൽകുക (അല്ലെങ്കിൽ നഗരം മാത്രം):\n"
             "<i>ഉദാഹരണം: <code>ബാന്ദ്ര, മുംബൈ</code> അല്ലെങ്കിൽ <code>കൊണാട്ട് പ്ലേസ്, ഡൽഹി</code> അല്ലെങ്കിൽ <code>ഇന്ദിരാനഗർ, ബെംഗളൂരു</code> അല്ലെങ്കിൽ <code>അഡയാർ, ചെന്നൈ</code> (<code>മുംബൈ</code> അല്ലെങ്കിൽ <code>ഡൽഹി</code> അല്ലെങ്കിൽ <code>ബെംഗളൂരു</code> അല്ലെങ്കിൽ <code>ചെന്നൈ</code>).\n"
@@ -767,15 +787,19 @@ def get_rasi_display(rasi_code: Optional[str], lang: str = "en") -> str:
     return code.title()
 
 
+def get_rasi_button_label(rasi_code: Optional[str], lang: str = "en") -> str:
+    code = (rasi_code or "mesham").lower()
+    label = get_rasi_display(code, lang)
+    primary_symbol = RASI_SYMBOLS.get(code, ("✨", ""))[0]
+    return f"{primary_symbol} {label}".strip()
+
+
 def get_rasi_symbol_header(rasi_code: Optional[str], lang: str = "en") -> str:
     code = (rasi_code or "mesham").lower()
-    name_label = code.title()
-    for r_code, _, r_map in RASIS:
-        if r_code == code:
-            name_label = r_map.get(lang) or r_map["en"]
-            break
+    name_label = get_rasi_display(code, lang)
     emblem, glyph = RASI_SYMBOLS.get(code, ("✨", ""))
-    return f"{name_label} {emblem} {glyph}".strip()
+    symbols = "/".join(part for part in (emblem, glyph) if part)
+    return f"{symbols} {name_label}".strip() if symbols else name_label
 
 
 def normalize_city_key(raw_city: Optional[str]) -> str:
@@ -875,6 +899,44 @@ def resolve_deity_image_path(target_date: Optional[date] = None) -> Optional[Pat
             if p.name.lower().startswith(prefix):
                 return p
     return files[0] if files else None
+
+
+def resolve_deity_day_blessing(cache: dict, lang: str, target_date: Optional[date] = None) -> str:
+    """Resolves DEITY_DAY blessing text aligned strictly to target_date's IST weekday."""
+    ref_date = target_date or datetime.now(IST).date()
+    weekday = ref_date.weekday()
+    day_long = DAY_NAMES_LOWER.get(weekday, "")
+    day_short = DAY_SHORT_LOWER.get(weekday, "")
+    defaults = LOCALIZED_CARD_DEFAULTS.get(lang) or LOCALIZED_CARD_DEFAULTS["en"]
+
+    candidate_keys = [
+        f"TODAY_{day_short.upper()}" if day_short else "",
+        f"TODAY_{day_long.upper()}" if day_long else "",
+        str(weekday),
+        day_short,
+        day_long,
+        "TODAY",
+    ]
+
+    for b_key in candidate_keys:
+        if not b_key:
+            continue
+        deity_dict = cache.get(("DEITY_DAY", b_key))
+        if isinstance(deity_dict, dict):
+            # If payload itself is keyed by weekday/day name, resolve matching weekday first
+            for day_subkey in (str(weekday), day_short, day_long):
+                if day_subkey and isinstance(deity_dict.get(day_subkey), dict):
+                    val = deity_dict[day_subkey].get(lang) or deity_dict[day_subkey].get("en")
+                    if val:
+                        return val
+            val = deity_dict.get(lang)
+            if isinstance(val, str) and val.strip():
+                # Guard against mismatched weekday stamped on a fallback TODAY bucket
+                stamped_day = str(deity_dict.get("weekday") or deity_dict.get("day") or "").strip().lower()
+                if not stamped_day or stamped_day in (str(weekday), day_short, day_long):
+                    return val
+
+    return defaults["deity"]
 
 
 # ---------------------------------------------------------------------------
@@ -1691,7 +1753,7 @@ def build_location_step_text(lang: str, dob: str) -> str:
     return (
         f"{get_card_header(lang)}"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n\n"
         f"{c['step2']}"
     )
 
@@ -1702,7 +1764,7 @@ def build_rasi_step_text(lang: str, dob: str, locality: str) -> str:
     return (
         f"{get_card_header(lang)}"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n\n"
         f"✓ <b>{c['lbl_loc']}:</b> {locality}\n\n"
         f"{c['step3']}"
     )
@@ -1714,8 +1776,11 @@ def build_rasi_keyboard(lang: str = "en", prefix: str = "rasi", include_back: bo
     for i in range(0, len(RASIS), 3):
         rows.append(
             [
-                InlineKeyboardButton(bold_btn(r_map.get(lang) or r_map["en"]), callback_data=f"{prefix}:{r_code}")
-                for r_code, _, r_map in RASIS[i : i + 3]
+                InlineKeyboardButton(
+                    bold_btn(get_rasi_button_label(r_code, lang)),
+                    callback_data=f"{prefix}:{r_code}",
+                )
+                for r_code, _, _ in RASIS[i : i + 3]
             ]
         )
     if include_back:
@@ -1737,7 +1802,7 @@ def build_confirmation_payload(
         f"{hdr}"
         f"{c['confirmed_title']}\n\n"
         f"✓ <b>{c['lbl_lang']}:</b> {lang_label}\n"
-        f"✓ <b>{c['lbl_dob']}:</b> {dob} (18+)\n"
+        f"✓ <b>{c['lbl_dob']}:</b> {dob}\n"
         f"✓ <b>{c['lbl_loc']}:</b> {locality}\n"
         f"✓ <b>{c['lbl_rasi']}:</b> {rasi_display}\n"
         f"✓ {c['lbl_time']}"
@@ -1769,7 +1834,7 @@ def build_profile_view_payload(
     lines = [
         f"{hdr}{c['profile_title']}\n",
         f"• <b>{c['lbl_name']}:</b> {name_val}",
-        f"• <b>{c['lbl_dob']}:</b> {dob_val} (18+)",
+        f"• <b>{c['lbl_dob']}:</b> {dob_val}",
         f"• <b>{c['lbl_lang']}:</b> {lang_label}",
         f"• <b>{c['lbl_loc']}:</b> {loc_val}",
         f"• <b>{c['lbl_rasi']}:</b> {rasi_display}",
@@ -1961,7 +2026,7 @@ async def set_dob_message(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     hdr = get_card_header(lang)
 
     dob_clean, status = parse_and_validate_adult_dob(text, datetime.now(IST).date())
-    if status == "invalid" or not dob_clean:
+    if status == "invalid" or (status != "underage" and not dob_clean):
         warn = await update.message.reply_text(
             f"{hdr}{c['invalid_dob']}",
             parse_mode=ParseMode.HTML,
@@ -2759,7 +2824,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
 
     if field == "dob":
         dob_clean, status = parse_and_validate_adult_dob(raw, datetime.now(IST).date())
-        if status == "invalid" or not dob_clean:
+        if status == "invalid" or (status != "underage" and not dob_clean):
             warn = await update.message.reply_text(
                 f"{hdr}{c['invalid_dob']}",
                 parse_mode=ParseMode.HTML,
@@ -2948,8 +3013,7 @@ def _build_card_message_from_cache(
     defaults = LOCALIZED_CARD_DEFAULTS.get(lang) or LOCALIZED_CARD_DEFAULTS["en"]
     hdr = get_card_header(lang)
 
-    deity_dict = cache.get(("DEITY_DAY", "TODAY")) or {}
-    deity_block = deity_dict.get(lang) or defaults["deity"]
+    deity_block = resolve_deity_day_blessing(cache, lang, today_ist)
 
     rasi_dict = cache.get(("RASI", rasi)) or {}
     raw_wow = rasi_dict.get(lang) or defaults["wow"]
