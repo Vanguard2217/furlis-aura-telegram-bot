@@ -233,19 +233,21 @@ LOCALIZED_CARD_DEFAULTS = {
     },
 }
 
+# Regional words preserved per user research; English (en) uses standard English zodiac names;
+# regional values contain only the regional Rasi word (no parenthetical suffix).
 RASIS = [
-    ("mesham", "Mesham", {"en": "Mesham", "ta": "மேஷம் (Mesham)", "hi": "मेष (Mesham)", "te": "మేషం (Mesham)", "kn": "ಮೇಷ (Mesham)", "ml": "മേടം (Mesham)"}),
-    ("rishabam", "Rishabam", {"en": "Rishabam", "ta": "ரிஷபம் (Rishabam)", "hi": "वृषभ (Rishabam)", "te": "వృషభం (Rishabam)", "kn": "ವೃಷಭ (Rishabam)", "ml": "ഇടവം (Rishabam)"}),
-    ("mithunam", "Mithunam", {"en": "Mithunam", "ta": "மிதுனம் (Mithunam)", "hi": "मिथुन (Mithunam)", "te": "మిథునం (Mithunam)", "kn": "ಮಿಥುನ (Mithunam)", "ml": "മിഥുനം (Mithunam)"}),
-    ("kadagam", "Kadagam", {"en": "Kadagam", "ta": "கடகம் (Kadagam)", "hi": "कर्क (Kadagam)", "te": "కర్కాటకం (Kadagam)", "kn": "ಕಟಕ (Kadagam)", "ml": "കർക്കിടകം (Kadagam)"}),
-    ("simmam", "Simmam", {"en": "Simmam", "ta": "சிம்மம் (Simmam)", "hi": "सिंह (Simmam)", "te": "సింహం (Simmam)", "kn": "ಸಿಂಹ (Simmam)", "ml": "ചിങ്ങം (Simmam)"}),
-    ("kanni", "Kanni", {"en": "Kanni", "ta": "கன்னி (Kanni)", "hi": "कन्या (Kanni)", "te": "కన్య (Kanni)", "kn": "ಕನ್ಯಾ (Kanni)", "ml": "കന്നി (Kanni)"}),
-    ("thulam", "Libra", {"en": "Libra", "ta": "துலாம் (Thulam)", "hi": "तुला (Thulam)", "te": "తుల (Thulam)", "kn": "ತುಲಾ (Thulam)", "ml": "തുലാം (Thulam)"}),
-    ("vrischikam", "Vrischikam", {"en": "Vrischikam", "ta": "விருச்சிகம் (Vrischikam)", "hi": "वृश्चिक (Vrischikam)", "te": "వృశ్చికం (Vrischikam)", "kn": "ವೃಶ್ಚಿಕ (Vrischikam)", "ml": "വൃശ്ചികം (Vrischikam)"}),
-    ("dhanusu", "Dhanusu", {"en": "Dhanusu", "ta": "தனுசு (Dhanusu)", "hi": "धनु (Dhanusu)", "te": "ధనుస్సు (Dhanusu)", "kn": "ಧನುಸ್ಸು (Dhanusu)", "ml": "ധനു (Dhanusu)"}),
-    ("magaram", "Magaram", {"en": "Magaram", "ta": "மகரம் (Magaram)", "hi": "मकर (Magaram)", "te": "మకరం (Magaram)", "kn": "ಮಕರ (Magaram)", "ml": "മകരം (Magaram)"}),
-    ("kumbam", "Kumbam", {"en": "Kumbam", "ta": "கும்பம் (Kumbam)", "hi": "कुंभ (Kumbam)", "te": "కుంభం (Kumbam)", "kn": "ಕುಂಭ (Kumbam)", "ml": "കുംഭം (Kumbam)"}),
-    ("meenam", "Meenam", {"en": "Meenam", "ta": "மீனம் (Meenam)", "hi": "मीन (Meenam)", "te": "మీనం (Meenam)", "kn": "ಮೀನ (Meenam)", "ml": "മീനം (Meenam)"}),
+    ("mesham", "Aries", {"en": "Aries", "ta": "மேஷம்", "hi": "मेष", "te": "మేషం", "kn": "ಮೇಷ", "ml": "മേടം"}),
+    ("rishabam", "Taurus", {"en": "Taurus", "ta": "ரிஷபம்", "hi": "वृषभ", "te": "వృషభం", "kn": "ವೃಷಭ", "ml": "ഇടവം"}),
+    ("mithunam", "Gemini", {"en": "Gemini", "ta": "மிதுனம்", "hi": "मिथुन", "te": "మిథునం", "kn": "ಮಿಥುನ", "ml": "മിഥുനം"}),
+    ("kadagam", "Cancer", {"en": "Cancer", "ta": "கடகம்", "hi": "कर्क", "te": "కర్కాటకం", "kn": "ಕಟಕ", "ml": "കർക്കിടകം"}),
+    ("simmam", "Leo", {"en": "Leo", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"}),
+    ("kanni", "Virgo", {"en": "Virgo", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"}),
+    ("thulam", "Libra", {"en": "Libra", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"}),
+    ("vrischikam", "Scorpio", {"en": "Scorpio", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"}),
+    ("dhanusu", "Sagittarius", {"en": "Sagittarius", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"}),
+    ("magaram", "Capricorn", {"en": "Capricorn", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"}),
+    ("kumbam", "Aquarius", {"en": "Aquarius", "ta": "கும்பம்", "hi": "कुंभ", "te": "కుంభం", "kn": "ಕುಂಭ", "ml": "കുംഭം"}),
+    ("meenam", "Pisces", {"en": "Pisces", "ta": "மீனம்", "hi": "मीन", "te": "మీనం", "kn": "ಮೀನ", "ml": "മീനം"}),
 ]
 
 WELCOME_COPY = {
@@ -314,7 +316,7 @@ WELCOME_COPY = {
         "help_title": "💬 <b>Help & Feedback</b>",
         "help_prompt": "Type your feedback, question, or support request right here in chat and send it.",
         "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged for our team.",
-        "dpdpa_title": "🔒 <b>Privacy &amp; Data (DPDPA 2023)</b>",
+        "dpdpa_title": "🔒 <b>Privacy & Data (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
             "• <b>Data Stored:</b> Name, Preferred Language, Date of Birth (18+ verified), Locality/City, Rasi, Gold/Weather display preferences, and any support messages you send.\n"
@@ -701,7 +703,7 @@ WELCOME_COPY = {
             "• <b>ഉദ്ദേശ്യം:</b> രാവിലെ 04:30 AM IST AURA കാർഡ് വ്യക്തിഗതമാക്കുന്നതിനും സഹായത്തിനും.\n"
             "• <b>നിങ്ങളുടെ അവകാശങ്ങൾ:</b> പ്രൊഫൈലിൽ മാറ്റാം അല്ലെങ്കിൽ <b>എന്റെ ഡാറ്റ നീക്കം ചെയ്യുക</b> / /delete_data വഴി പൂർണ്ണമായി നീക്കം ചെയ്യാം."
         ),
-        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫైൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാശ്വതമായി നീക്കം ചെയ്യപ്പെടും.",
+        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫൈൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാശ്വതമായി നീക്കം ചെയ്യപ്പെടും.",
         "erased_msg": "🗑️ DPDPA 2023 പ്രകാരം നിങ്ങളുടെ ഡാറ്റ പൂർണ്ണമായി നീക്കം ചെയ്തു. വീണ്ടും തുടങ്ങാൻ /start അമർത്തുക.",
         "saved_msg": "✅ അപ്ഡേറ്റ് ചെയ്തു: <b>{val}</b>",
     },
@@ -716,6 +718,9 @@ HAS_LOCALITY_COLUMN: Optional[bool] = None
 # Tracks previously sent card message IDs & media metadata per chat so updates edit in-place
 CHAT_CARD_HISTORY: dict[int, list[int]] = {}
 CHAT_CARD_META: dict[int, dict[int, dict]] = {}
+
+# Locality translation cache in memory: (raw_locality, target_lang) -> localized_locality
+LOCALITY_TRANSLATION_CACHE: dict[tuple[str, str], str] = {}
 
 EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("first_name", "TEXT"),
@@ -846,8 +851,18 @@ def parse_and_validate_adult_dob(raw_dob: str, ref_date: Optional[date] = None) 
     return parsed_dt.strftime("%d-%m-%Y"), "ok"
 
 
+def _parse_admin_support_chat_id(raw_val: str) -> tuple[Optional[int], Optional[str]]:
+    cleaned = (raw_val or "").strip()
+    if not cleaned:
+        return None, "ADMIN_SUPPORT_CHAT_ID is empty or unset"
+    try:
+        return int(cleaned), None
+    except ValueError:
+        return None, f"ADMIN_SUPPORT_CHAT_ID is not a valid integer chat ID: {cleaned!r}"
+
+
 async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
-    """Best-effort free translation helper for two-way support forwarding/replies."""
+    """Best-effort free translation helper for two-way support forwarding/replies and locality rendering."""
     src = (source_lang or "auto").split("-")[0].lower()
     tgt = (target_lang or "en").split("-")[0].lower()
     if not text.strip() or src == tgt:
@@ -869,6 +884,35 @@ async def translate_text_via_google(text: str, source_lang: str, target_lang: st
     except Exception as exc:
         logger.debug("Translation helper skipped (%s -> %s): %s", src, tgt, exc)
     return text
+
+
+async def render_localized_locality(raw_locality: Optional[str], target_lang: str) -> str:
+    """Renders locality/city cleanly in target_lang without getting stuck in a previous language script."""
+    base_val = (raw_locality or "Chennai").strip() or "Chennai"
+    tgt = (target_lang or "en").split("-")[0].lower()
+
+    cache_key = (base_val, tgt)
+    if cache_key in LOCALITY_TRANSLATION_CACHE:
+        return LOCALITY_TRANSLATION_CACHE[cache_key]
+
+    parts = [p.strip() for p in base_val.split(",") if p.strip()]
+    if not parts:
+        return base_val
+
+    localized_parts: list[str] = []
+    for part in parts:
+        part_key = (part, tgt)
+        if part_key in LOCALITY_TRANSLATION_CACHE:
+            localized_parts.append(LOCALITY_TRANSLATION_CACHE[part_key])
+            continue
+        translated = await translate_text_via_google(part, "auto", tgt)
+        clean_part = (translated or part).strip() or part
+        LOCALITY_TRANSLATION_CACHE[part_key] = clean_part
+        localized_parts.append(clean_part)
+
+    rendered = ", ".join(localized_parts)
+    LOCALITY_TRANSLATION_CACHE[cache_key] = rendered
+    return rendered
 
 
 def resolve_deity_image_path(target_date: Optional[date] = None) -> Optional[Path]:
@@ -923,7 +967,6 @@ def resolve_deity_day_blessing(cache: dict, lang: str, target_date: Optional[dat
             continue
         deity_dict = cache.get(("DEITY_DAY", b_key))
         if isinstance(deity_dict, dict):
-            # If payload itself is keyed by weekday/day name, resolve matching weekday first
             for day_subkey in (str(weekday), day_short, day_long):
                 if day_subkey and isinstance(deity_dict.get(day_subkey), dict):
                     val = deity_dict[day_subkey].get(lang) or deity_dict[day_subkey].get("en")
@@ -931,7 +974,6 @@ def resolve_deity_day_blessing(cache: dict, lang: str, target_date: Optional[dat
                         return val
             val = deity_dict.get(lang)
             if isinstance(val, str) and val.strip():
-                # Guard against mismatched weekday stamped on a fallback TODAY bucket
                 stamped_day = str(deity_dict.get("weekday") or deity_dict.get("day") or "").strip().lower()
                 if not stamped_day or stamped_day in (str(weekday), day_short, day_long):
                     return val
@@ -1685,6 +1727,23 @@ async def send_card_with_deity_image(
                     CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
                 _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=True)
                 return
+            else:
+                if cached_file_id:
+                    sent_photo = await context.bot.send_photo(chat_id=chat_id, photo=cached_file_id)
+                else:
+                    with open(deity_path, "rb") as pf:
+                        sent_photo = await context.bot.send_photo(chat_id=chat_id, photo=pf)
+                if sent_photo.photo:
+                    CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
+                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=False)
+                sent_msg = await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=reply_markup,
+                )
+                _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
+                return
         except Exception as exc:
             logger.warning("Deity photo send fallback (%s): %s", deity_path, exc)
 
@@ -1911,9 +1970,14 @@ def build_gold_weather_menu(
     return text, kb
 
 
+def _build_checkout_url(telegram_id: int, edition_date: str) -> str:
+    sep = "&" if "?" in UPI_GATEWAY_CHECKOUT_URL else "?"
+    return f"{UPI_GATEWAY_CHECKOUT_URL}{sep}uid={telegram_id}&ref={edition_date}"
+
+
 def build_daily_action_keyboard(telegram_id: int, lang: str, edition_date: str) -> InlineKeyboardMarkup:
     c = copy_for(lang)
-    pay_url = f"{UPI_GATEWAY_CHECKOUT_URL}?uid={telegram_id}&ref={edition_date}"
+    pay_url = _build_checkout_url(telegram_id, edition_date)
 
     rows = [
         [
@@ -2073,9 +2137,10 @@ async def set_location_message(update: Update, context: ContextTypes.DEFAULT_TYP
 
     context.user_data["locality"] = locality
     dob = context.user_data.get("dob", "")
+    display_loc = await render_localized_locality(locality, lang)
 
     sent = await update.message.reply_text(
-        build_rasi_step_text(lang, dob, locality),
+        build_rasi_step_text(lang, dob, display_loc),
         parse_mode=ParseMode.HTML,
         reply_markup=build_rasi_keyboard(lang),
     )
@@ -2134,7 +2199,8 @@ async def set_rasi_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                 keep_msg_id=query.message.message_id,
             )
 
-        confirmation_text, kb = build_confirmation_payload(lang, dob_valid, locality, rasi_code)
+        display_loc = await render_localized_locality(locality, lang)
+        confirmation_text, kb = build_confirmation_payload(lang, dob_valid, display_loc, rasi_code)
         msg_id = await safe_edit_or_reply(update, context, confirmation_text, reply_markup=kb)
         context.user_data["pre_card_mode"] = True
         if msg_id:
@@ -2195,7 +2261,8 @@ async def _sync_pre_card_profile_and_confirmation(
 
     name_val = sub.get("first_name") or context.user_data.get("first_name") or (user.first_name if user else "Friend")
     dob_val = sub.get("dob") or context.user_data.get("dob") or "Not set"
-    loc_val = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
+    raw_loc = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
+    loc_val = await render_localized_locality(raw_loc, lang)
     rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
     show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
 
@@ -2365,12 +2432,13 @@ async def open_profile_panel(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
         name_val = sub.get("first_name") or user.first_name or "Friend"
         dob_val = sub.get("dob") or context.user_data.get("dob") or "Not set"
-        loc_val = (
+        raw_loc = (
             sub.get("locality")
             or context.user_data.get("locality")
             or sub.get("city")
             or "Chennai"
         )
+        loc_val = await render_localized_locality(raw_loc, lang)
         rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
         show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
 
@@ -2555,7 +2623,12 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
     except Exception as exc:
         logger.warning("Support feedback DB insert notice: %s", exc)
 
-    if ADMIN_SUPPORT_CHAT_ID:
+    admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    forward_failed_reason: Optional[str] = None
+    if admin_cfg_err or admin_chat_id is None:
+        forward_failed_reason = admin_cfg_err or "ADMIN_SUPPORT_CHAT_ID missing"
+        logger.error("ADMIN_SUPPORT_CHAT_ID forward skipped for uid=%s: %s", telegram_id, forward_failed_reason)
+    else:
         try:
             lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
             translation_section = (
@@ -2564,7 +2637,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 else ""
             )
             await context.bot.send_message(
-                chat_id=int(ADMIN_SUPPORT_CHAT_ID),
+                chat_id=admin_chat_id,
                 text=(
                     f"📩 <b>AURA Help &amp; Feedback</b>\n"
                     f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
@@ -2575,13 +2648,23 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 ),
                 parse_mode=ParseMode.HTML,
             )
+            logger.info("Admin support DM forwarded to chat_id=%s from uid=%s", admin_chat_id, telegram_id)
         except Exception as exc:
-            logger.warning("Admin support forward notice: %s", exc)
+            forward_failed_reason = str(exc)
+            logger.error(
+                "Admin support DM send_message FAILED to chat_id=%s from uid=%s: %s",
+                admin_chat_id,
+                telegram_id,
+                exc,
+            )
 
     context.user_data.pop("awaiting_feedback", None)
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_card"]), callback_data="back:card")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data="menu:help_feedback")]])
+    status_note = ""
+    if forward_failed_reason:
+        status_note = f"\n\n<i>⚠️ Admin DM delivery notice: {forward_failed_reason}</i>"
     await update.message.reply_text(
-        f"{hdr}{c['help_received']}",
+        f"{hdr}{c['help_received']}{status_note}",
         parse_mode=ParseMode.HTML,
         reply_markup=kb,
     )
@@ -2600,7 +2683,8 @@ def _extract_target_uid_from_admin_reply(update: Update) -> Optional[int]:
 
 
 async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not ADMIN_SUPPORT_CHAT_ID or str(update.effective_chat.id) != str(ADMIN_SUPPORT_CHAT_ID):
+    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if admin_chat_id is None or update.effective_chat.id != admin_chat_id:
         return
     if not context.args or len(context.args) < 2:
         await update.message.reply_text("Usage: /reply <telegram_id> <English message>")
@@ -2630,9 +2714,10 @@ async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 
 async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not ADMIN_SUPPORT_CHAT_ID or not update.message:
+    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if admin_chat_id is None or not update.message:
         return
-    if str(update.effective_chat.id) != str(ADMIN_SUPPORT_CHAT_ID):
+    if update.effective_chat.id != admin_chat_id:
         return
     target_uid = _extract_target_uid_from_admin_reply(update)
     if not target_uid:
@@ -2800,7 +2885,8 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
 
 async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    if ADMIN_SUPPORT_CHAT_ID and str(update.effective_chat.id) == str(ADMIN_SUPPORT_CHAT_ID):
+    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if admin_chat_id is not None and update.effective_chat.id == admin_chat_id:
         if update.message and update.message.reply_to_message:
             await admin_reply_to_forwarded_message(update, context)
             return ConversationHandler.END
@@ -2842,6 +2928,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
             return EDIT_VALUE
         clean_val = dob_clean
         context.user_data["dob"] = clean_val
+        display_val = clean_val
     elif field == "locality":
         if len(raw) < 2:
             warn = await update.message.reply_text(
@@ -2853,16 +2940,18 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
             return EDIT_VALUE
         clean_val = raw
         context.user_data["locality"] = clean_val
+        display_val = await render_localized_locality(clean_val, lang)
     else:
         clean_val = raw[:80] or (update.effective_user.first_name or "Friend")
         context.user_data["first_name"] = clean_val
+        display_val = clean_val
 
     await update_single_field(telegram_id, field, clean_val)
     context.user_data["profile_dirty"] = True
     context.user_data.pop("editing_field", None)
 
     confirm_msg = await update.message.reply_text(
-        f"{hdr}{c['saved_msg'].format(val=clean_val)}",
+        f"{hdr}{c['saved_msg'].format(val=display_val)}",
         parse_mode=ParseMode.HTML,
         reply_markup=None,
     )
@@ -2903,7 +2992,8 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
         telegram_id = query.from_user.id if query else update.effective_user.id
         lang, sub = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
         dob_val = sub.get("dob") or context.user_data.get("dob") or "Not set"
-        loc_val = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
+        raw_loc = sub.get("locality") or context.user_data.get("locality") or sub.get("city") or "Chennai"
+        loc_val = await render_localized_locality(raw_loc, lang)
         rasi_code = sub.get("rasi") or context.user_data.get("rasi") or "mesham"
         conf_text, conf_kb = build_confirmation_payload(lang, dob_val, loc_val, rasi_code)
         msg_id = await safe_edit_or_reply(
@@ -2935,19 +3025,13 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
                 telegram_id,
                 prefer_in_place=True,
             )
+        if chat_id:
+            await cleanup_ephemeral_edit_messages(context.bot, chat_id=chat_id, context=context)
         if current_msg_id and chat_id:
             try:
                 await context.bot.delete_message(chat_id=chat_id, message_id=current_msg_id)
             except Exception:
                 pass
-        else:
-            if chat_id:
-                await cleanup_ephemeral_edit_messages(context.bot, chat_id=chat_id, context=context)
-            if current_msg_id and chat_id:
-                try:
-                    await context.bot.delete_message(chat_id=chat_id, message_id=current_msg_id)
-                except Exception:
-                    pass
         return ConversationHandler.END
 
     lang = context.user_data.get("lang", "en")
@@ -2980,13 +3064,15 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
 
     if target == "location":
         dob = context.user_data.get("dob", "")
+        raw_loc = context.user_data.get("locality", "")
+        display_loc = await render_localized_locality(raw_loc, lang) if raw_loc else ""
         kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton(bold_btn(c["back_dob"]), callback_data="back:dob")]]
         )
         await safe_edit_or_reply(
             update,
             context,
-            build_location_step_text(lang, dob),
+            build_location_step_text(lang, dob) if not display_loc else build_location_step_text(lang, dob),
             reply_markup=kb,
         )
         return LOCATION
@@ -3262,6 +3348,11 @@ async def health_handler(request: web.Request) -> web.Response:
 
 async def post_init(application: Application) -> None:
     await ensure_subscribers_schema()
+    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if admin_err:
+        logger.warning("Support forwarding configuration notice: %s", admin_err)
+    else:
+        logger.info("Support forwarding configured for ADMIN_SUPPORT_CHAT_ID=%s", admin_chat_id)
     logger.info(
         "Render bot initialized for live chat, UI panels & instant cards "
         "(04:30 AM IST morning broadcast owned by build_daily_cache.py + broadcast_daily.py)."
