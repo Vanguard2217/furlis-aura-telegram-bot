@@ -2659,7 +2659,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             )
 
     context.user_data.pop("awaiting_feedback", None)
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data="menu:help_feedback")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data="back:card")]])
     status_note = ""
     if forward_failed_reason:
         status_note = f"\n\n<i>⚠️ Admin DM delivery notice: {forward_failed_reason}</i>"
@@ -2682,6 +2682,31 @@ def _extract_target_uid_from_admin_reply(update: Update) -> Optional[int]:
     return None
 
 
+async def _deliver_bilingual_support_reply(
+    bot,
+    target_uid: int,
+    english_reply: str,
+) -> tuple[bool, str, str]:
+    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
+    if user_lang != "en":
+        localized_reply = await translate_text_via_google(english_reply, "en", user_lang)
+        if localized_reply and localized_reply.strip() != english_reply.strip():
+            body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
+        else:
+            body = english_reply
+    else:
+        body = english_reply
+    try:
+        await bot.send_message(
+            chat_id=target_uid,
+            text=f"💬 <b>AURA Support Reply:</b>\n{body}",
+            parse_mode=ParseMode.HTML,
+        )
+        return True, user_lang, ""
+    except Exception as exc:
+        return False, user_lang, str(exc)
+
+
 async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
     if admin_chat_id is None or update.effective_chat.id != admin_chat_id:
@@ -2696,21 +2721,11 @@ async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
 
     english_reply = " ".join(context.args[1:]).strip()
-    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
-    localized_reply = (
-        await translate_text_via_google(english_reply, "en", user_lang)
-        if user_lang != "en"
-        else english_reply
-    )
-    try:
-        await context.bot.send_message(
-            chat_id=target_uid,
-            text=f"💬 <b>AURA Support Reply:</b>\n{localized_reply}",
-            parse_mode=ParseMode.HTML,
-        )
+    ok, user_lang, err = await _deliver_bilingual_support_reply(context.bot, target_uid, english_reply)
+    if ok:
         await update.message.reply_text(f"✅ Sent to {target_uid} ({user_lang}).")
-    except Exception as exc:
-        await update.message.reply_text(f"⚠️ Failed to send to {target_uid}: {exc}")
+    else:
+        await update.message.reply_text(f"⚠️ Failed to send to {target_uid}: {err}")
 
 
 async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2726,21 +2741,11 @@ async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes
     if not english_reply:
         return
 
-    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
-    localized_reply = (
-        await translate_text_via_google(english_reply, "en", user_lang)
-        if user_lang != "en"
-        else english_reply
-    )
-    try:
-        await context.bot.send_message(
-            chat_id=target_uid,
-            text=f"💬 <b>AURA Support Reply:</b>\n{localized_reply}",
-            parse_mode=ParseMode.HTML,
-        )
+    ok, user_lang, err = await _deliver_bilingual_support_reply(context.bot, target_uid, english_reply)
+    if ok:
         await update.message.reply_text(f"✅ Delivered reply to user {target_uid} ({user_lang}).")
-    except Exception as exc:
-        await update.message.reply_text(f"⚠️ Failed to deliver reply to {target_uid}: {exc}")
+    else:
+        await update.message.reply_text(f"⚠️ Failed to deliver reply to {target_uid}: {err}")
 
 
 async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2852,6 +2857,11 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         context.user_data["lang"] = val
         saved_label = LANGUAGES.get(val, val)
         lang_out = val
+        _, sub = await _get_user_lang_and_row(telegram_id, val)
+        raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality")
+        if raw_loc:
+            localized_loc = await render_localized_locality(raw_loc, val)
+            context.user_data["localized_locality"] = localized_loc
     else:
         await update_single_field(telegram_id, "rasi", val)
         context.user_data["rasi"] = val
@@ -3425,6 +3435,10 @@ def build_application() -> Application:
     # Primary conversation & fallback handlers in group=0
     app.add_handler(conv, group=0)
     app.add_handler(CommandHandler("reply", admin_reply_command), group=0)
+    app.add_handler(
+        MessageHandler(filters.REPLY & filters.TEXT & ~filters.COMMAND, admin_reply_to_forwarded_message),
+        group=0,
+    )
     app.add_handler(CallbackQueryHandler(start_edit_field, pattern=r"^editfield:"), group=0)
     app.add_handler(CallbackQueryHandler(finish_edit_callback, pattern=r"^editval_(lang|rasi):"), group=0)
     app.add_handler(CommandHandler("delete_data", delete_data_command), group=0)
