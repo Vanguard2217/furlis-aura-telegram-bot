@@ -6,7 +6,7 @@ import time
 import asyncio
 import logging
 from datetime import datetime, date, timezone, timedelta
-from typing import Dict, Optional, Set
+from typing import Dict, List, Optional, Set
 
 import aiohttp
 import asyncpg
@@ -76,6 +76,15 @@ CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "పూణే": "pune",
     "ಪುಣೆ": "pune",
     "പൂനെ": "pune",
+    "coimbatore": "coimbatore",
+    "madurai": "madurai",
+    "trichy": "trichy",
+    "tiruchirappalli": "trichy",
+    "salem": "salem",
+    "tirunelveli": "tirunelveli",
+    "kochi": "kochi",
+    "cochin": "kochi",
+    "ahmedabad": "ahmedabad",
 }
 
 CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
@@ -134,6 +143,106 @@ CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
         "te": "పూణే",
         "kn": "ಪುಣೆ",
         "ml": "പൂനെ",
+    },
+    "coimbatore": {
+        "en": "Coimbatore",
+        "ta": "கோயம்புத்தூர்",
+        "hi": "कोयंबटूर",
+        "te": "కోయంబత్తూర్",
+        "kn": "ಕೊಯಮತ್ತೂರು",
+        "ml": "കോയമ്പത്തൂർ",
+    },
+    "madurai": {
+        "en": "Madurai",
+        "ta": "மதுரை",
+        "hi": "मदुरै",
+        "te": "మదురై",
+        "kn": "ಮಧುರೈ",
+        "ml": "മധുരൈ",
+    },
+    "trichy": {
+        "en": "Trichy",
+        "ta": "திருச்சி",
+        "hi": "त्रिची",
+        "te": "తిరుచ్చి",
+        "kn": "ತಿರುಚ್ಚಿ",
+        "ml": "തിരുച്ചി",
+    },
+    "salem": {
+        "en": "Salem",
+        "ta": "சேலம்",
+        "hi": "सलेम",
+        "te": "సేలం",
+        "kn": "ಸೇಲಂ",
+        "ml": "സേലം",
+    },
+    "tirunelveli": {
+        "en": "Tirunelveli",
+        "ta": "திருநெல்வேலி",
+        "hi": "तिरुनेलवेली",
+        "te": "తిరునెల్వేలి",
+        "kn": "ತಿರುನಲ್ವೇಲಿ",
+        "ml": "തിരുനെൽവേലി",
+    },
+    "kochi": {
+        "en": "Kochi",
+        "ta": "கொச்சி",
+        "hi": "कोच्चि",
+        "te": "కొచ్చి",
+        "kn": "ಕೊಚ್ಚಿ",
+        "ml": "കൊച്ചി",
+    },
+    "ahmedabad": {
+        "en": "Ahmedabad",
+        "ta": "அகமதாபாத்",
+        "hi": "अहमदाबाद",
+        "te": "అహ్మదాబాద్",
+        "kn": "ಅಹಮದಾಬಾದ್",
+        "ml": "അഹമ്മദാബാദ്",
+    },
+}
+
+CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    **CITY_DISPLAY_NAMES,
+    "new delhi": {
+        "en": "New Delhi",
+        "ta": "புது தில்லி",
+        "hi": "नई दिल्ली",
+        "te": "న్యూ ఢిల్లీ",
+        "kn": "ನವದೆಹಲಿ",
+        "ml": "ന്യൂഡൽഹി",
+    },
+    "adyar": {
+        "en": "Adyar",
+        "ta": "அடையாறு",
+        "hi": "अड्यार",
+        "te": "అడయార్",
+        "kn": "ಅಡ್ಯಾರ್",
+        "ml": "അഡയാർ",
+    },
+    "bandra": {
+        "en": "Bandra",
+        "ta": "பாந்த்ரா",
+        "hi": "बांद्रा",
+        "te": "బాంద్రా",
+        "kn": "ಬಾಂದ್ರಾ",
+        "ml": "ബാന്ദ്ര",
+    },
+    "connaught place": {
+        "en": "Connaught Place",
+        "ta": "கன்னாட் பிளேஸ்",
+        "hi": "कनॉट प्लेस",
+        "te": "కన్నాట్ ప్లేస్",
+        "kn": "ಕನ್ನಾಟ್ ಪ್ಲೇಸ್",
+        "ml": "കൊണാട്ട് പ്ലേസ്",
+    },
+    "indiranagar": {
+        "en": "Indiranagar",
+        "ta": "இந்திரா நகர்",
+        "hi": "इंदिरानगर",
+        "te": "ఇందిరానగర్",
+        "kn": "ಇಂದಿರಾನಗರ",
+        "ml": "ഇന്ദിരാനഗർ",
     },
 }
 
@@ -474,6 +583,62 @@ def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
     return fallback.title() if fallback and fallback.isascii() else (fallback or "Chennai")
 
 
+async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
+    src = (source_lang or "auto").split("-")[0].lower()
+    tgt = (target_lang or "en").split("-")[0].lower()
+    if not text.strip() or src == tgt:
+        return text
+    try:
+        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": text}
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                "https://translate.googleapis.com/translate_a/single",
+                params=params,
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status == 200:
+                    data = await resp.json(content_type=None)
+                    if isinstance(data, list) and data and isinstance(data[0], list):
+                        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+                        if translated:
+                            return translated
+    except Exception as exc:
+        logger.debug("Translation skipped (%s -> %s): %s", src, tgt, exc)
+    return text
+
+
+async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
+    """Deterministic lookup for known cities/localities across all 6 languages with translation fallback."""
+    tgt = (target_lang or "en").split("-")[0].lower()
+    if tgt not in AURA_HEADERS:
+        tgt = "en"
+    base_val = (raw_loc or "Chennai").strip() or "Chennai"
+    parts = [p.strip() for p in base_val.split(",") if p.strip()]
+    if not parts:
+        city_key = normalize_city_key(base_val)
+        if city_key in CITY_DISPLAY_NAMES:
+            return CITY_DISPLAY_NAMES[city_key].get(tgt) or CITY_DISPLAY_NAMES[city_key]["en"]
+        return extract_canonical_city_name(base_val)
+
+    localized_parts: List[str] = []
+    for part in parts:
+        norm = re.sub(r"\s+", " ", part.lower()).strip()
+        alias_key = CANONICAL_CITY_ALIASES.get(norm)
+        curated = (
+            CURATED_LOCALITY_TRANSLATIONS.get(norm)
+            or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key else None)
+        )
+        if curated:
+            localized_parts.append(curated.get(tgt) or curated.get("en") or part)
+        elif tgt == "en":
+            localized_parts.append(part.title() if part.isascii() and part.islower() else part)
+        else:
+            translated = await translate_text_via_google(part, "auto", tgt)
+            localized_parts.append((translated or part).strip() or part)
+
+    return ", ".join(localized_parts)
+
+
 def parse_payload(raw_payload) -> dict:
     if isinstance(raw_payload, dict):
         return raw_payload
@@ -539,7 +704,7 @@ def resolve_same_day_deity_payload(
     weekday_code = WEEKDAY_CODES[effective_dt.weekday()]
     builtin_day = BUILT_IN_DEITY_7DAY.get(weekday_code) or BUILT_IN_DEITY_7DAY["MON"]
 
-    day_bucket = cache.get(("DEITY_DAY", weekday_code)) or {}
+    day_bucket = cache.get(("DEITY_DAY", weekday_code)) or cache.get(("DEITY_DAY", f"TODAY_{weekday_code}")) or {}
     today_bucket = cache.get(("DEITY_DAY", "TODAY")) or {}
     payload_weekday = str(today_bucket.get("weekday_code") or "").strip().upper()
 
@@ -795,6 +960,77 @@ async def send_telegram_message(
     return "failed"
 
 
+async def _process_subscriber_row(
+    row,
+    session: aiohttp.ClientSession,
+    pool: asyncpg.Pool,
+    today_ist: date,
+    edition_str: str,
+    display_date_str: str,
+    already_delivered_ids: Set[int],
+    cache: dict,
+    deity_payload: dict,
+    gold_payload: dict,
+    quote_payload: dict,
+    semaphore: asyncio.Semaphore,
+) -> str:
+    sub = dict(row)
+    telegram_id = int(sub["telegram_id"])
+
+    if telegram_id in already_delivered_ids:
+        return "skipped_delivered"
+
+    if _is_under_18(sub, today_ist):
+        logger.info("Skipping subscriber %s due to 18+ age restriction.", telegram_id)
+        return "skipped_underage"
+
+    lang = (sub.get("preferred_language") or "en").strip().lower()
+    if lang not in AURA_HEADERS:
+        lang = "en"
+    rasi_key = (sub.get("rasi") or "mesham").strip().lower()
+    raw_loc = (sub.get("locality") or sub.get("city") or "chennai").strip()
+    city_key = normalize_city_key(raw_loc)
+    show_gold = _parse_bool_flag(sub.get("show_gold_silver"), True)
+    show_weather = _parse_bool_flag(sub.get("show_weather"), True)
+
+    rasi_payload = cache.get(("RASI", rasi_key)) or cache.get(("RASI", "mesham")) or {}
+    ausp_payload = (
+        cache.get(("AUSPICIOUS", city_key))
+        or cache.get(("AUSPICIOUS", "chennai"))
+        or {}
+    )
+    weather_payload = (
+        cache.get(("WEATHER", city_key))
+        or cache.get(("WEATHER", "chennai"))
+        or {}
+    )
+
+    text = render_message(
+        deity_payload=deity_payload,
+        rasi_payload=rasi_payload,
+        ausp_payload=ausp_payload,
+        gold_payload=gold_payload,
+        weather_payload=weather_payload,
+        quote_payload=quote_payload,
+        lang=lang,
+        edition_date=edition_str,
+        display_date=display_date_str,
+        show_gold_silver=show_gold,
+        show_weather=show_weather,
+        rasi_key=rasi_key,
+    )
+    kb = build_inline_keyboard_dict(edition_str, telegram_id, lang)
+    return await send_telegram_message(
+        session=session,
+        pool=pool,
+        telegram_id=telegram_id,
+        edition_date_obj=today_ist,
+        text=text,
+        reply_markup=kb,
+        semaphore=semaphore,
+    )
+
+
 async def main() -> None:
     started_mono = time.monotonic()
     now_ist = datetime.now(IST)
@@ -853,76 +1089,37 @@ async def main() -> None:
 
         semaphore = asyncio.Semaphore(BATCH_CONCURRENCY)
         tasks = []
-        skipped_delivered = 0
-        skipped_underage = 0
 
         async with aiohttp.ClientSession() as session:
             for row in subscribers:
-                sub = dict(row)
-                telegram_id = int(sub["telegram_id"])
-
-                if telegram_id in already_delivered_ids:
-                    skipped_delivered += 1
-                    continue
-
-                if _is_under_18(sub, today_ist):
-                    skipped_underage += 1
-                    logger.info("Skipping subscriber %s due to 18+ age restriction.", telegram_id)
-                    continue
-
-                lang = (sub.get("preferred_language") or "en").strip().lower()
-                if lang not in AURA_HEADERS:
-                    lang = "en"
-                rasi_key = (sub.get("rasi") or "mesham").strip().lower()
-                raw_loc = (sub.get("locality") or sub.get("city") or "chennai").strip()
-                city_key = normalize_city_key(raw_loc)
-                show_gold = _parse_bool_flag(sub.get("show_gold_silver"), True)
-                show_weather = _parse_bool_flag(sub.get("show_weather"), True)
-
-                rasi_payload = cache.get(("RASI", rasi_key)) or cache.get(("RASI", "mesham")) or {}
-                ausp_payload = (
-                    cache.get(("AUSPICIOUS", city_key))
-                    or cache.get(("AUSPICIOUS", "chennai"))
-                    or {}
-                )
-                weather_payload = (
-                    cache.get(("WEATHER", city_key))
-                    or cache.get(("WEATHER", "chennai"))
-                    or {}
-                )
-
-                text = render_message(
-                    deity_payload=deity_payload,
-                    rasi_payload=rasi_payload,
-                    ausp_payload=ausp_payload,
-                    gold_payload=gold_payload,
-                    weather_payload=weather_payload,
-                    quote_payload=quote_payload,
-                    lang=lang,
-                    edition_date=edition_str,
-                    display_date=display_date_str,
-                    show_gold_silver=show_gold,
-                    show_weather=show_weather,
-                    rasi_key=rasi_key,
-                )
-                kb = build_inline_keyboard_dict(edition_str, telegram_id, lang)
                 tasks.append(
-                    send_telegram_message(
+                    _process_subscriber_row(
+                        row=row,
                         session=session,
                         pool=pool,
-                        telegram_id=telegram_id,
-                        edition_date_obj=today_ist,
-                        text=text,
-                        reply_markup=kb,
+                        today_ist=today_ist,
+                        edition_str=edition_str,
+                        display_date_str=display_date_str,
+                        already_delivered_ids=already_delivered_ids,
+                        cache=cache,
+                        deity_payload=deity_payload,
+                        gold_payload=gold_payload,
+                        quote_payload=quote_payload,
                         semaphore=semaphore,
                     )
                 )
 
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
+        skipped_delivered = sum(1 for r in results if r == "skipped_delivered")
+        skipped_underage = sum(1 for r in results if r == "skipped_underage")
         delivered_count = sum(1 for r in results if r == "delivered")
         blocked_count = sum(1 for r in results if r == "blocked")
-        failed_count = sum(1 for r in results if r not in ("delivered", "blocked"))
+        failed_count = sum(
+            1
+            for r in results
+            if r not in ("delivered", "blocked", "skipped_delivered", "skipped_underage")
+        )
         elapsed = time.monotonic() - started_mono
         end_ist = datetime.now(IST)
 
