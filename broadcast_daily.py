@@ -7,6 +7,7 @@ import asyncio
 import logging
 from datetime import datetime, date, timezone, timedelta
 from typing import Dict, Optional, Set
+
 import aiohttp
 import asyncpg
 
@@ -24,6 +25,117 @@ TELEGRAM_API_BASE = f"https://api.telegram.org/bot{BOT_TOKEN}"
 BATCH_CONCURRENCY = 25
 
 WEEKDAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+
+CANONICAL_CITY_ALIASES: Dict[str, str] = {
+    "chennai": "chennai",
+    "madras": "chennai",
+    "சென்னை": "chennai",
+    "चेन्नई": "chennai",
+    "చెన్నై": "chennai",
+    "ಚೆನ್ನೈ": "chennai",
+    "ചെന്നൈ": "chennai",
+    "mumbai": "mumbai",
+    "bombay": "mumbai",
+    "மும்பை": "mumbai",
+    "मुंबई": "mumbai",
+    "ముంబై": "mumbai",
+    "ಮುಂಬೈ": "mumbai",
+    "മുംബൈ": "mumbai",
+    "delhi": "delhi",
+    "new_delhi": "delhi",
+    "new delhi": "delhi",
+    "டெல்லி": "delhi",
+    "दिल्ली": "delhi",
+    "ఢిల్లీ": "delhi",
+    "ದೆಹಲಿ": "delhi",
+    "ഡൽഹി": "delhi",
+    "bengaluru": "bangalore",
+    "bangalore": "bangalore",
+    "பெங்களூரு": "bangalore",
+    "बेंगलुरु": "bangalore",
+    "बेंगलूरु": "bangalore",
+    "బెంగళూరు": "bangalore",
+    "ಬೆಂಗಳೂರು": "bangalore",
+    "ബെംഗളൂരു": "bangalore",
+    "hyderabad": "hyderabad",
+    "ஹைதராபாத்": "hyderabad",
+    "हैदराबाद": "hyderabad",
+    "హైదరాబాద్": "hyderabad",
+    "ಹೈದರಾಬಾದ್": "hyderabad",
+    "ഹൈദരാബാദ്": "hyderabad",
+    "kolkata": "kolkata",
+    "calcutta": "kolkata",
+    "கொல்கத்தா": "kolkata",
+    "कोलकाता": "kolkata",
+    "కోల్‌కతా": "kolkata",
+    "ಕೊಲ್ಕತ್ತಾ": "kolkata",
+    "കൊൽക്കത്ത": "kolkata",
+    "pune": "pune",
+    "புனே": "pune",
+    "पुणे": "pune",
+    "పూణే": "pune",
+    "ಪುಣೆ": "pune",
+    "പൂനെ": "pune",
+}
+
+CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
+    "chennai": {
+        "en": "Chennai",
+        "ta": "சென்னை",
+        "hi": "चेन्नई",
+        "te": "చెన్నై",
+        "kn": "ಚೆನ್ನೈ",
+        "ml": "ചെന്നൈ",
+    },
+    "mumbai": {
+        "en": "Mumbai",
+        "ta": "மும்பை",
+        "hi": "मुंबई",
+        "te": "ముంబై",
+        "kn": "ಮುಂಬೈ",
+        "ml": "മുംബൈ",
+    },
+    "delhi": {
+        "en": "Delhi",
+        "ta": "டெல்லி",
+        "hi": "दिल्ली",
+        "te": "ఢిల్లీ",
+        "kn": "ದೆಹಲಿ",
+        "ml": "ഡൽഹി",
+    },
+    "bangalore": {
+        "en": "Bangalore",
+        "ta": "பெங்களூரு",
+        "hi": "बेंगलुरु",
+        "te": "బెంగళూరు",
+        "kn": "ಬೆಂಗಳೂರು",
+        "ml": "ബെംഗളൂരു",
+    },
+    "hyderabad": {
+        "en": "Hyderabad",
+        "ta": "ஹைதராபாத்",
+        "hi": "हैदराबाद",
+        "te": "హైదరాబాద్",
+        "kn": "ಹೈದರಾಬಾದ್",
+        "ml": "ഹൈദരാബാദ്",
+    },
+    "kolkata": {
+        "en": "Kolkata",
+        "ta": "கொல்கத்தா",
+        "hi": "कोलकाता",
+        "te": "కోల్‌కతా",
+        "kn": "ಕೊಲ್ಕತ್ತಾ",
+        "ml": "കൊൽക്കത്ത",
+    },
+    "pune": {
+        "en": "Pune",
+        "ta": "புனே",
+        "hi": "पुणे",
+        "te": "పూణే",
+        "kn": "ಪುಣೆ",
+        "ml": "പൂനെ",
+    },
+}
 
 BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = {
     "MON": {
@@ -342,10 +454,24 @@ def get_aura_header(lang: str) -> str:
     return AURA_HEADERS.get(lang) or AURA_HEADERS["en"]
 
 
-def normalize_city_key(raw_loc: str) -> str:
-    city_part = raw_loc.split(",")[-1].strip().lower() if raw_loc else "chennai"
+def normalize_city_key(raw_loc: Optional[str]) -> str:
+    if not raw_loc:
+        return "chennai"
+    city_part = raw_loc.split(",")[-1].strip().lower()
+    if city_part in CANONICAL_CITY_ALIASES:
+        return CANONICAL_CITY_ALIASES[city_part]
     cleaned = re.sub(r"[^a-z0-9]+", "_", city_part).strip("_")
+    if cleaned in CANONICAL_CITY_ALIASES:
+        return CANONICAL_CITY_ALIASES[cleaned]
     return cleaned or "chennai"
+
+
+def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
+    key = normalize_city_key(raw_loc)
+    if key in CITY_DISPLAY_NAMES:
+        return CITY_DISPLAY_NAMES[key]["en"]
+    fallback = (raw_loc or "Chennai").split(",")[-1].strip()
+    return fallback.title() if fallback and fallback.isascii() else (fallback or "Chennai")
 
 
 def parse_payload(raw_payload) -> dict:
