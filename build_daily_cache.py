@@ -76,6 +76,15 @@ CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "పూణే": "pune",
     "ಪುಣೆ": "pune",
     "പൂനെ": "pune",
+    "coimbatore": "coimbatore",
+    "madurai": "madurai",
+    "trichy": "trichy",
+    "tiruchirappalli": "trichy",
+    "salem": "salem",
+    "tirunelveli": "tirunelveli",
+    "kochi": "kochi",
+    "cochin": "kochi",
+    "ahmedabad": "ahmedabad",
 }
 
 CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
@@ -135,6 +144,106 @@ CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
         "kn": "ಪುಣೆ",
         "ml": "പൂനെ",
     },
+    "coimbatore": {
+        "en": "Coimbatore",
+        "ta": "கோயம்புத்தூர்",
+        "hi": "कोयंबटूर",
+        "te": "కోయంబత్తూర్",
+        "kn": "ಕೊಯಮತ್ತೂರು",
+        "ml": "കോയമ്പത്തൂർ",
+    },
+    "madurai": {
+        "en": "Madurai",
+        "ta": "மதுரை",
+        "hi": "मदुरै",
+        "te": "మదురై",
+        "kn": "ಮಧುರೈ",
+        "ml": "മധുരൈ",
+    },
+    "trichy": {
+        "en": "Trichy",
+        "ta": "திருச்சி",
+        "hi": "त्रिची",
+        "te": "తిరుచ్చి",
+        "kn": "ತಿರುಚ್ಚಿ",
+        "ml": "തിരുച്ചി",
+    },
+    "salem": {
+        "en": "Salem",
+        "ta": "சேலம்",
+        "hi": "सलेम",
+        "te": "సేలం",
+        "kn": "ಸೇಲಂ",
+        "ml": "സേലം",
+    },
+    "tirunelveli": {
+        "en": "Tirunelveli",
+        "ta": "திருநெல்வேலி",
+        "hi": "तिरुनेलवेली",
+        "te": "తిరునెల్వేలి",
+        "kn": "ತಿರುನಲ್ವೇಲಿ",
+        "ml": "തിരുനെൽവേലി",
+    },
+    "kochi": {
+        "en": "Kochi",
+        "ta": "கொச்சி",
+        "hi": "कोच्चि",
+        "te": "కొచ్చి",
+        "kn": "ಕೊಚ್ಚಿ",
+        "ml": "കൊച്ചി",
+    },
+    "ahmedabad": {
+        "en": "Ahmedabad",
+        "ta": "அகமதாபாத்",
+        "hi": "अहमदाबाद",
+        "te": "అహ్మదాబాద్",
+        "kn": "ಅಹಮದಾಬಾದ್",
+        "ml": "അഹമ്മദാബാദ്",
+    },
+}
+
+CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
+    **CITY_DISPLAY_NAMES,
+    "new delhi": {
+        "en": "New Delhi",
+        "ta": "புது தில்லி",
+        "hi": "नई दिल्ली",
+        "te": "న్యూ ఢిల్లీ",
+        "kn": "ನವದೆಹಲಿ",
+        "ml": "ന്യൂഡൽഹി",
+    },
+    "adyar": {
+        "en": "Adyar",
+        "ta": "அடையாறு",
+        "hi": "अड्यार",
+        "te": "అడయార్",
+        "kn": "ಅಡ್ಯಾರ್",
+        "ml": "അഡയാർ",
+    },
+    "bandra": {
+        "en": "Bandra",
+        "ta": "பாந்த்ரா",
+        "hi": "बांद्रा",
+        "te": "బాంద్రా",
+        "kn": "ಬಾಂದ್ರಾ",
+        "ml": "ബാന്ദ്ര",
+    },
+    "connaught place": {
+        "en": "Connaught Place",
+        "ta": "கன்னாட் பிளேஸ்",
+        "hi": "कनॉट प्लेस",
+        "te": "కన్నాట్ ప్లేస్",
+        "kn": "ಕನ್ನಾಟ್ ಪ್ಲೇಸ್",
+        "ml": "കൊണാട്ട് പ്ലേസ്",
+    },
+    "indiranagar": {
+        "en": "Indiranagar",
+        "ta": "இந்திரா நகர்",
+        "hi": "इंदिरानगर",
+        "te": "ఇందిరానగర్",
+        "kn": "ಇಂದಿರಾನಗರ",
+        "ml": "ഇന്ദിരാനഗർ",
+    },
 }
 
 
@@ -192,6 +301,35 @@ async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
         return canonical_en
     translated = await translate_text_via_google(canonical_en, "en", tgt)
     return (translated or canonical_en).strip() or canonical_en
+
+
+async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
+    """Deterministic lookup for known cities/localities across all 6 languages with Google fallback."""
+    tgt = (target_lang or "en").split("-")[0].lower()
+    if tgt not in LANGS:
+        tgt = "en"
+    base_val = (raw_loc or "Chennai").strip() or "Chennai"
+    parts = [p.strip() for p in base_val.split(",") if p.strip()]
+    if not parts:
+        return await localize_city_label(base_val, tgt)
+
+    localized_parts: List[str] = []
+    for part in parts:
+        norm = re.sub(r"\s+", " ", part.lower()).strip()
+        alias_key = CANONICAL_CITY_ALIASES.get(norm)
+        curated = (
+            CURATED_LOCALITY_TRANSLATIONS.get(norm)
+            or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key else None)
+        )
+        if curated:
+            localized_parts.append(curated.get(tgt) or curated.get("en") or part)
+        elif tgt == "en":
+            localized_parts.append(part.title() if part.isascii() and part.islower() else part)
+        else:
+            translated = await translate_text_via_google(part, "auto", tgt)
+            localized_parts.append((translated or part).strip() or part)
+
+    return ", ".join(localized_parts)
 
 
 # ---------------------------------------------------------------------------
@@ -1000,7 +1138,7 @@ async def select_today_deity(
         if (row.get("template_type") or "").strip().upper() == "DEITY_DAY" and (
             row.get("key_code") or row.get("lookup_key") or ""
         ).strip().upper() == day_code:
-            out: Dict[str, str] = {"weekday_code": day_code}
+            out: Dict[str, str] = {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower()}
             for lang in LANGS:
                 body_text = (
                     row.get(f"body_{lang}")
@@ -1020,7 +1158,7 @@ async def select_today_deity(
                     ).strip()
                     out[lang] = f"🪔 <b>{title_text}:</b>\n{body_text}"
             return out
-    return {"weekday_code": day_code, **builtin_day}
+    return {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower(), **builtin_day}
 
 
 async def select_today_scripture(session: aiohttp.ClientSession, today_ist: date) -> Dict[str, str]:
@@ -1257,10 +1395,12 @@ async def main() -> None:
             city_sheet_lookup[ck] = row
 
     auspicious_default, weather_default = build_default_city_payloads()
+    deity_json = json.dumps(deity_payload)
 
     records: list[tuple[date, str, str, str]] = [
-        (today_ist, "DEITY_DAY", "TODAY", json.dumps(deity_payload)),
-        (today_ist, "DEITY_DAY", today_weekday_code, json.dumps(deity_payload)),
+        (today_ist, "DEITY_DAY", "TODAY", deity_json),
+        (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
+        (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
         (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload)),
         (today_ist, "GOLD_INR", "INDIA", json.dumps(bullion_payload)),
     ]
@@ -1270,6 +1410,8 @@ async def main() -> None:
         statement_cache_size=0,
         command_timeout=30,
     )
+    upserted_count = 0
+    all_cities: Set[str] = {"chennai"}
     try:
         await ensure_daily_shared_cache_schema(conn)
         active_cities = await fetch_active_city_keys(conn)
@@ -1297,27 +1439,38 @@ async def main() -> None:
             records.append((today_ist, "RASI", rasi_key, json.dumps(payload)))
 
         for edition_dt, b_type, b_key, payload_json in records:
-            await conn.execute(
-                """
-                INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
-                VALUES ($1, $2, $3, $4::jsonb)
-                ON CONFLICT (edition_date, bucket_type, bucket_key)
-                DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
-                """,
-                edition_dt,
-                b_type,
-                b_key,
-                payload_json,
-            )
+            try:
+                await conn.execute(
+                    """
+                    INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
+                    VALUES ($1, $2, $3, $4::jsonb)
+                    ON CONFLICT (edition_date, bucket_type, bucket_key)
+                    DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
+                    """,
+                    edition_dt,
+                    b_type,
+                    b_key,
+                    payload_json,
+                )
+                upserted_count += 1
+            except Exception as row_exc:
+                logger.warning(
+                    "Cache upsert skipped for date=%s type=%s key=%s: %s",
+                    edition_dt,
+                    b_type,
+                    b_key,
+                    row_exc,
+                )
     finally:
         await conn.close()
 
     elapsed = time.monotonic() - started_at
     logger.info(
-        "=== build_daily_cache COMPLETE | edition_date=%s (%s) | cities=%d | buckets=%d | elapsed=%.2fs ===",
+        "=== build_daily_cache COMPLETE | edition_date=%s (%s) | cities=%d | upserted=%d/%d | elapsed=%.2fs ===",
         today_ist,
         today_weekday_code,
         len(all_cities),
+        upserted_count,
         len(records),
         elapsed,
     )
