@@ -26,6 +26,8 @@ EPOCH_ANCHOR_DATE = date(2026, 11, 25)
 
 LANGS = ["en", "ta", "hi", "te", "kn", "ml"]
 
+_TRANSLATION_CACHE: Dict[tuple[str, str, str], str] = {}
+
 CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "chennai": "chennai",
     "madras": "chennai",
@@ -182,7 +184,7 @@ CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
         "hi": "तिरुनेलवेली",
         "te": "తిరునెల్వేలి",
         "kn": "ತಿರುನಲ್ವೇಲಿ",
-        "ml": "തിരുനെൽവേലി",
+        "ml": "തിരുനെൽவேലി",
     },
     "kochi": {
         "en": "Kochi",
@@ -244,7 +246,60 @@ CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "kn": "ಇಂದಿರಾನಗರ",
         "ml": "ഇന്ദിരാനഗർ",
     },
+    "saidapet": {
+        "en": "Saidapet",
+        "ta": "சைதாப்பேட்டை",
+        "hi": "सैदापेट",
+        "te": "సైదాపేట",
+        "kn": "ಸೈದಾಪೇಟೆ",
+        "ml": "സൈദാപ്പേട്ട്",
+    },
+    "jones road": {
+        "en": "Jones Road",
+        "ta": "ஜோன்ஸ் சாலை",
+        "hi": "जोन्स रोड",
+        "te": "జోన్స్ రోడ్",
+        "kn": "ಜೋನ್ಸ್ ರಸ್ತೆ",
+        "ml": "ജോൺസ് റോഡ്",
+    },
 }
+
+STREET_ABBREV_EXPANSIONS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\brd\.?\b", re.IGNORECASE), "Road"),
+    (re.compile(r"\bst\.?\b", re.IGNORECASE), "Street"),
+    (re.compile(r"\bave\.?\b", re.IGNORECASE), "Avenue"),
+    (re.compile(r"\bblvd\.?\b", re.IGNORECASE), "Boulevard"),
+    (re.compile(r"\bln\.?\b", re.IGNORECASE), "Lane"),
+    (re.compile(r"\bdr\.?\b", re.IGNORECASE), "Drive"),
+    (re.compile(r"\bextn\.?\b", re.IGNORECASE), "Extension"),
+    (re.compile(r"\bngr\.?\b", re.IGNORECASE), "Nagar"),
+]
+
+
+def _expand_street_abbreviations(segment: str) -> str:
+    expanded = segment
+    for pat, repl in STREET_ABBREV_EXPANSIONS:
+        expanded = pat.sub(repl, expanded)
+    return re.sub(r"\s+", " ", expanded).strip()
+
+
+def _contains_non_ascii(text: str) -> bool:
+    return any(ord(ch) > 127 for ch in text)
+
+
+def _is_valid_translation(original: str, candidate: str, target_lang: str) -> bool:
+    if not candidate or not candidate.strip():
+        return False
+    clean_orig = original.strip()
+    clean_cand = candidate.strip()
+    if clean_cand.lower() == clean_orig.lower():
+        # If target is non-English and input has ASCII letters, unchanged ASCII means translation stalled
+        if target_lang != "en" and re.search(r"[A-Za-z]{2,}", clean_orig):
+            return False
+        # If target is English and input has non-ASCII script, unchanged non-ASCII means translation stalled
+        if target_lang == "en" and _contains_non_ascii(clean_orig):
+            return False
+    return True
 
 
 def normalize_city_key(raw_loc: Optional[str]) -> str:
@@ -267,28 +322,122 @@ def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
     return fallback.title() if fallback and fallback.isascii() else (fallback or "Chennai")
 
 
-async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
+async def _fetch_google_gtx(
+    session: aiohttp.ClientSession, text: str, src: str, tgt: str, client: str = "gtx"
+) -> Optional[str]:
+    params = {"client": client, "sl": src, "tl": tgt, "dt": "t", "q": text}
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36"
+    }
+    async with session.get(
+        "https://translate.googleapis.com/translate_a/single",
+        params=params,
+        headers=headers,
+        timeout=aiohttp.ClientTimeout(total=10),
+    ) as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json(content_type=None)
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+            return translated or None
+    return None
+
+
+async def _fetch_mymemory(
+    session: aiohttp.ClientSession, text: str, src: str, tgt: str
+) -> Optional[str]:
+    if src == "auto" or len(text) > 480:
+        return None
+    params = {"q": text, "langpair": f"{src}|{tgt}"}
+    async with session.get(
+        "https://api.mymemory.translated.net/get",
+        params=params,
+        timeout=aiohttp.ClientTimeout(total=10),
+    ) as resp:
+        if resp.status != 200:
+            return None
+        data = await resp.json(content_type=None)
+        if isinstance(data, dict):
+            resp_data = data.get("responseData") or {}
+            translated = (resp_data.get("translatedText") or "").strip()
+            if translated and "MYMEMORY WARNING" not in translated.upper():
+                return translated
+    return None
+
+
+async def translate_text_resilient(
+    text: str, source_lang: str = "auto", target_lang: str = "en"
+) -> str:
+    """Multi-provider, exponential-backoff translator covering all 6 languages reliably."""
+    raw = (text or "").strip()
+    if not raw:
+        return text or ""
+
     src = (source_lang or "auto").split("-")[0].lower()
     tgt = (target_lang or "en").split("-")[0].lower()
-    if not text.strip() or src == tgt:
-        return text
-    try:
-        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": text}
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                "https://translate.googleapis.com/translate_a/single",
-                params=params,
-                timeout=aiohttp.ClientTimeout(total=8),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    if isinstance(data, list) and data and isinstance(data[0], list):
-                        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
-                        if translated:
-                            return translated
-    except Exception as exc:
-        logger.debug("Translation skipped (%s -> %s): %s", src, tgt, exc)
-    return text
+    if src == tgt:
+        return raw
+
+    cache_key = (src, tgt, raw)
+    if cache_key in _TRANSLATION_CACHE:
+        return _TRANSLATION_CACHE[cache_key]
+
+    lines = raw.split("\n")
+    if len(lines) > 1:
+        translated_lines: List[str] = []
+        for line in lines:
+            if not line.strip():
+                translated_lines.append(line)
+            else:
+                translated_lines.append(await translate_text_resilient(line, src, tgt))
+        joined = "\n".join(translated_lines)
+        _TRANSLATION_CACHE[cache_key] = joined
+        return joined
+
+    attempts = [
+        ("gtx", 0.0),
+        ("dict-chrome-ex", 0.35),
+        ("gtx", 0.9),
+        ("mymemory", 0.4),
+    ]
+
+    async with aiohttp.ClientSession() as session:
+        for provider, delay in attempts:
+            if delay > 0:
+                await asyncio.sleep(delay)
+            try:
+                if provider == "mymemory":
+                    cand = await _fetch_mymemory(session, raw, src, tgt)
+                else:
+                    cand = await _fetch_google_gtx(session, raw, src, tgt, client=provider)
+                if cand and _is_valid_translation(raw, cand, tgt):
+                    _TRANSLATION_CACHE[cache_key] = cand
+                    return cand
+            except Exception as exc:
+                logger.debug("Translation attempt (%s %s->%s) failed: %s", provider, src, tgt, exc)
+
+        # Final fallback: if short multi-word phrase (like a street name) stalled as a whole,
+        # translate word-by-word so proper nouns transliterate cleanly instead of staying raw ASCII.
+        words = raw.split()
+        if 1 < len(words) <= 5 and tgt != "en":
+            word_results: List[str] = []
+            for w in words:
+                try:
+                    w_cand = await _fetch_google_gtx(session, w, "en", tgt, client="gtx")
+                    word_results.append((w_cand or w).strip() or w)
+                except Exception:
+                    word_results.append(w)
+            stitched = " ".join(word_results).strip()
+            if stitched and _is_valid_translation(raw, stitched, tgt):
+                _TRANSLATION_CACHE[cache_key] = stitched
+                return stitched
+
+    return raw
+
+
+async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
+    return await translate_text_resilient(text, source_lang=source_lang, target_lang=target_lang)
 
 
 async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
@@ -299,12 +448,12 @@ async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
     canonical_en = extract_canonical_city_name(raw_loc)
     if tgt == "en":
         return canonical_en
-    translated = await translate_text_via_google(canonical_en, "en", tgt)
+    translated = await translate_text_resilient(canonical_en, "en", tgt)
     return (translated or canonical_en).strip() or canonical_en
 
 
 async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
-    """Deterministic lookup for known cities/localities across all 6 languages with Google fallback."""
+    """Deterministic + resilient localization for streets/localities/cities across all 6 languages."""
     tgt = (target_lang or "en").split("-")[0].lower()
     if tgt not in LANGS:
         tgt = "en"
@@ -315,19 +464,29 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
 
     localized_parts: List[str] = []
     for part in parts:
-        norm = re.sub(r"\s+", " ", part.lower()).strip()
-        alias_key = CANONICAL_CITY_ALIASES.get(norm)
+        expanded_part = _expand_street_abbreviations(part)
+        norm_raw = re.sub(r"\s+", " ", part.lower()).strip()
+        norm_exp = re.sub(r"\s+", " ", expanded_part.lower()).strip()
+        alias_key = CANONICAL_CITY_ALIASES.get(norm_raw) or CANONICAL_CITY_ALIASES.get(norm_exp)
         curated = (
-            CURATED_LOCALITY_TRANSLATIONS.get(norm)
+            CURATED_LOCALITY_TRANSLATIONS.get(norm_raw)
+            or CURATED_LOCALITY_TRANSLATIONS.get(norm_exp)
             or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key else None)
         )
         if curated:
-            localized_parts.append(curated.get(tgt) or curated.get("en") or part)
+            localized_parts.append(curated.get(tgt) or curated.get("en") or expanded_part)
         elif tgt == "en":
-            localized_parts.append(part.title() if part.isascii() and part.islower() else part)
+            if _contains_non_ascii(part):
+                translated_en = await translate_text_resilient(part, "auto", "en")
+                localized_parts.append((translated_en or part).strip() or part)
+            else:
+                localized_parts.append(
+                    expanded_part.title() if expanded_part.islower() else expanded_part
+                )
         else:
-            translated = await translate_text_via_google(part, "auto", tgt)
-            localized_parts.append((translated or part).strip() or part)
+            source_hint = "en" if expanded_part.isascii() else "auto"
+            translated = await translate_text_resilient(expanded_part, source_hint, tgt)
+            localized_parts.append((translated or expanded_part).strip() or expanded_part)
 
     return ", ".join(localized_parts)
 
@@ -398,7 +557,6 @@ BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = {
 
 # ---------------------------------------------------------------------------
 # 2. Built-in Scripture Bank (Bhagavad Gita, Upanishads & Vedas)
-#    Fully localized verse AND scripture attribution across all 6 languages
 # ---------------------------------------------------------------------------
 BUILT_IN_SCRIPTURE_QUOTES: List[Dict[str, Dict[str, str]]] = [
     {
@@ -1366,12 +1524,12 @@ async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
 
 
 # ---------------------------------------------------------------------------
-# Main Async Cache Builder
+# Main Async Cache Builder (Callable directly or by broadcast_daily.py)
 # ---------------------------------------------------------------------------
-async def main() -> None:
+async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> int:
     started_at = time.monotonic()
     now_ist = datetime.now(IST)
-    today_ist = now_ist.date()
+    today_ist = target_date_ist or now_ist.date()
     today_weekday_code = WEEKDAY_CODES[today_ist.weekday()]
     logger.info(
         "=== build_daily_cache START | edition_date=%s (%s) | now_ist=%s ===",
@@ -1474,6 +1632,11 @@ async def main() -> None:
         len(records),
         elapsed,
     )
+    return upserted_count
+
+
+async def main() -> None:
+    await build_daily_cache_for_date()
 
 
 if __name__ == "__main__":
