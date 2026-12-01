@@ -3,8 +3,11 @@ import re
 import json
 import time
 import signal
+import random
 import asyncio
 import logging
+import smtplib
+from email.message import EmailMessage
 from pathlib import Path
 from datetime import datetime, date, timezone, timedelta
 from typing import Optional
@@ -47,6 +50,13 @@ PORT = int(os.environ.get("PORT", "10000"))
 
 UPI_GATEWAY_CHECKOUT_URL = os.environ.get("UPI_GATEWAY_CHECKOUT_URL", "https://example.com/upi")
 ADMIN_SUPPORT_CHAT_ID = os.environ.get("ADMIN_SUPPORT_CHAT_ID", "").strip()
+
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "").strip()
+SUPPORT_ALERT_EMAIL_TO = os.environ.get("SUPPORT_ALERT_EMAIL_TO", "").strip()
+
 WELCOME_VIDEO_PATH = Path(
     os.environ.get("WELCOME_VIDEO_PATH", "assets/welcome_aura_is_here_to_serve_6s.mp4")
 )
@@ -87,6 +97,7 @@ DAY_SHORT_LOWER = {
 IST = timezone(timedelta(hours=5, minutes=30))
 POST_EDIT_CONFIRM_DELAY_SEC = 1.2
 MIN_AGE_YEARS = 18
+TICKET_ID_PATTERN = re.compile(r"^TKT-\d{8}-[A-Z0-9]{4}$", re.IGNORECASE)
 
 # Conversation states
 LANG, DOB, LOCATION, RASI, EDIT_VALUE, FEEDBACK_TEXT = range(6)
@@ -511,7 +522,7 @@ WELCOME_COPY = {
         "other_body": "• Daily Panchang, Rasi, Gold Rate / Silver Rate &amp; Local Weather telemetry.\n• Tap below to return to your daily card.",
         "help_title": "💬 <b>Help & Feedback</b>",
         "help_prompt": "Type your feedback, question, or support request right here in chat and send it.",
-        "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged for our team.",
+        "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged under Ticket <code>{ticket_id}</code>.",
         "dpdpa_title": "🔒 <b>Privacy & Data (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
@@ -587,7 +598,7 @@ WELCOME_COPY = {
         "other_body": "• தினசரி பஞ்சாங்கம், ராசி, தங்கம் விலை / வெள்ளி விலை &amp; உள்ளூர் வானிலை விவரங்கள்.\n• அட்டைக்குத் திரும்ப கீழே உள்ள பொத்தானைத் தட்டவும்.",
         "help_title": "💬 <b>உதவி & கருத்து</b>",
         "help_prompt": "உங்கள் கருத்து, கேள்வி அல்லது உதவி கோரிக்கையை இங்கே நேரடியாக தட்டச்சு செய்து அனுப்பவும்.",
-        "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு எங்கள் குழுவிற்காகப் பதிவு செய்யப்பட்டுள்ளது.",
+        "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு <code>{ticket_id}</code> என்ற டிக்கெட்டில் பதிவு செய்யப்பட்டுள்ளது.",
         "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>வயது தகுதி:</b> <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு (18+)</b> மட்டுமே.\n"
@@ -663,7 +674,7 @@ WELCOME_COPY = {
         "other_body": "• दैनिक पंचांग, राशि, सोना भाव / चांदी भाव और स्थानीय मौसम जानकारी।",
         "help_title": "💬 <b>सहायता व प्रतिक्रिया</b>",
         "help_prompt": "अपनी प्रतिक्रिया, प्रश्न या सहायता अनुरोध यहीं चैट में टाइप करके भेजें।",
-        "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और हमारी टीम के लिए दर्ज कर लिया गया है।",
+        "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और टिकट <code>{ticket_id}</code> के तहत दर्ज कर लिया गया है।",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>पात्रता:</b> केवल <b>18 वर्ष और उससे अधिक आयु (18+)</b> के लिए।\n"
@@ -739,7 +750,7 @@ WELCOME_COPY = {
         "other_body": "• రోజువారీ పంచాంగం, రాశి, బంగారం ధర / వెండి ధర &amp; స్థానిక వాతావరణ సమాచారం.",
         "help_title": "💬 <b>సహాయం & అభిప్రాయం</b>",
         "help_prompt": "మీ అభిప్రాయం, ప్రశ్న లేదా సహాయ అభ్యర్థనను ఇక్కడే చాట్‌లో టైప్ చేసి పంపండి.",
-        "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు మా బృందం కోసం నమోదు చేయబడింది.",
+        "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు <code>{ticket_id}</code> టికెట్ కింద నమోదు చేయబడింది.",
         "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>అర్హత:</b> <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు (18+)</b> ఉన్నవారికి మాత్రమే.\n"
@@ -815,7 +826,7 @@ WELCOME_COPY = {
         "other_body": "• ದೈನಂದಿನ ಪಂಚಾಂಗ, ರಾಶಿ, ಚಿನ್ನ ದರ / ಬೆಳ್ಳಿ ದರ ಮತ್ತು ಸ್ಥಳೀಯ ಹವಾಮಾನ ಮಾಹಿತಿ.",
         "help_title": "💬 <b>ಬೆಂಬಲ &amp; ಪ್ರತಿಕ್ರಿಯೆ</b>",
         "help_prompt": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ, ಪ್ರಶ್ನೆ ಅಥವಾ ಸಹಾಯ ವಿನಂತಿಯನ್ನು ಇಲ್ಲಿಯೇ ಚಾಟ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಕಳುಹಿಸಿ.",
-        "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕಾಗಿ ದಾಖಲಿಸಲಾಗಿದೆ.",
+        "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ಟಿಕೆಟ್ <code>{ticket_id}</code> ಅಡಿಯಲ್ಲಿ ದಾಖಲಿಸಲಾಗಿದೆ.",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>ಅರ್ಹತೆ:</b> <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ (18+)</b> ಮಾತ್ರ.\n"
@@ -891,7 +902,7 @@ WELCOME_COPY = {
         "other_body": "• ദൈനംദിന പഞ്ചാംഗം, രാശി, സ്വർണ്ണ നിരക്ക് / വെള്ളി നിരക്ക് &amp; പ്രാദേശിക കാലാവസ്ഥ വിവരങ്ങൾ.",
         "help_title": "💬 <b>സഹായവും പ്രതികരണവും</b>",
         "help_prompt": "നിങ്ങളുടെ അഭിപ്രായം, ചോദ്യം അല്ലെങ്കിൽ സഹായ അഭ്യർത്ഥന ഇവിടെത്തന്നെ ചാറ്റിൽ ടൈപ്പ് ചെയ്ത് അയയ്ക്കുക.",
-        "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും ഞങ്ങളുടെ ടീമിനായി രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.",
+        "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും <code>{ticket_id}</code> ടിക്കറ്റിൽ രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.",
         "dpdpa_title": "🔒 <b>സ്വകാര്യത &amp; ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>യോഗ്യത:</b> <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക് (18+)</b> മാത്രം.\n"
@@ -933,6 +944,18 @@ EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("consent_given_at", "TIMESTAMPTZ DEFAULT NOW()"),
     ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
     ("updated_at", "TIMESTAMPTZ DEFAULT NOW()"),
+]
+
+EXPECTED_SUPPORT_TICKET_DDL_COLUMNS = [
+    ("ticket_id", "VARCHAR(32)"),
+    ("telegram_id", "BIGINT"),
+    ("preferred_language", "VARCHAR(16) DEFAULT 'en'"),
+    ("category", "VARCHAR(64) DEFAULT 'help_feedback'"),
+    ("message_text", "TEXT"),
+    ("status", "VARCHAR(24) DEFAULT 'open'"),
+    ("email_dispatched", "BOOLEAN DEFAULT FALSE"),
+    ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
+    ("closed_at", "TIMESTAMPTZ"),
 ]
 
 
@@ -1057,29 +1080,97 @@ def _parse_admin_support_chat_id(raw_val: str) -> tuple[Optional[int], Optional[
         return None, f"ADMIN_SUPPORT_CHAT_ID is not a valid integer chat ID: {cleaned!r}"
 
 
-async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
-    """Best-effort free translation helper for two-way support forwarding/replies and locality rendering."""
+def generate_ticket_id(now_ist: Optional[datetime] = None) -> str:
+    dt = now_ist or datetime.now(IST)
+    suffix = random.randint(1000, 9999)
+    return f"TKT-{dt.strftime('%Y%m%d')}-{suffix:04d}"
+
+
+def _split_text_chunks(text: str, max_len: int = 350) -> list[str]:
+    if len(text) <= max_len:
+        return [text]
+    chunks: list[str] = []
+    current = ""
+    for part in text.split(" "):
+        candidate = f"{current} {part}".strip() if current else part
+        if len(candidate) <= max_len:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            current = part
+    if current:
+        chunks.append(current)
+    return chunks or [text]
+
+
+async def _single_endpoint_translate(
+    session: aiohttp.ClientSession,
+    chunk: str,
+    src: str,
+    tgt: str,
+) -> Optional[str]:
+    try:
+        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": chunk}
+        async with session.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params=params,
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as resp:
+            if resp.status == 200:
+                data = await resp.json(content_type=None)
+                if isinstance(data, list) and data and isinstance(data[0], list):
+                    translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
+                    if translated:
+                        return translated
+    except Exception as exc:
+        logger.debug("Primary translation endpoint failed (%s -> %s): %s", src, tgt, exc)
+
+    try:
+        langpair = f"{'en' if src == 'auto' else src}|{tgt}"
+        async with session.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": chunk, "langpair": langpair},
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as resp2:
+            if resp2.status == 200:
+                payload2 = await resp2.json(content_type=None)
+                match_txt = ((payload2 or {}).get("responseData") or {}).get("translatedText")
+                if isinstance(match_txt, str) and match_txt.strip():
+                    return match_txt.strip()
+    except Exception as exc2:
+        logger.debug("Secondary translation endpoint failed (%s -> %s): %s", src, tgt, exc2)
+
+    return None
+
+
+async def translate_text_resilient(text: str, source_lang: str, target_lang: str) -> str:
+    """Resilient translation helper with retries, exponential backoff, chunking & secondary endpoint."""
     src = (source_lang or "auto").split("-")[0].lower()
     tgt = (target_lang or "en").split("-")[0].lower()
     if not text.strip() or src == tgt:
         return text
-    try:
-        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": text}
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                "https://translate.googleapis.com/translate_a/single",
-                params=params,
-                timeout=aiohttp.ClientTimeout(total=8),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    if isinstance(data, list) and data and isinstance(data[0], list):
-                        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
-                        if translated:
-                            return translated
-    except Exception as exc:
-        logger.debug("Translation helper skipped (%s -> %s): %s", src, tgt, exc)
-    return text
+
+    chunks = _split_text_chunks(text.strip(), max_len=350)
+    translated_chunks: list[str] = []
+
+    async with aiohttp.ClientSession() as session:
+        for chunk in chunks:
+            out_chunk: Optional[str] = None
+            for attempt in range(3):
+                out_chunk = await _single_endpoint_translate(session, chunk, src, tgt)
+                if out_chunk and out_chunk.strip():
+                    break
+                await asyncio.sleep(0.4 * (2 ** attempt) + random.uniform(0.05, 0.2))
+            translated_chunks.append((out_chunk or chunk).strip())
+
+    combined = " ".join(translated_chunks).strip()
+    return combined or text
+
+
+async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
+    """Resilient translation helper for two-way support forwarding/replies and locality rendering."""
+    return await translate_text_resilient(text, source_lang=source_lang, target_lang=target_lang)
 
 
 def _lookup_curated_locality_part(part: str, target_lang: str) -> Optional[str]:
@@ -1093,7 +1184,7 @@ def _lookup_curated_locality_part(part: str, target_lang: str) -> Optional[str]:
 
 
 async def render_localized_locality(raw_locality: Optional[str], target_lang: str) -> str:
-    """Renders locality/city cleanly in target_lang using curated mappings first, then translation fallback."""
+    """Renders locality/city cleanly in target_lang using curated mappings first, then resilient translation."""
     base_val = (raw_locality or "Chennai").strip() or "Chennai"
     tgt = (target_lang or "en").split("-")[0].lower()
     if tgt not in LANGUAGES:
@@ -1126,7 +1217,7 @@ async def render_localized_locality(raw_locality: Optional[str], target_lang: st
         if tgt == "en":
             clean_part = part.title() if part.islower() else part
         else:
-            translated = await translate_text_via_google(part, "auto", tgt)
+            translated = await translate_text_resilient(part, "auto", tgt)
             clean_part = (translated or part).strip() or part
 
         LOCALITY_TRANSLATION_CACHE[part_key] = clean_part
@@ -1252,6 +1343,25 @@ async def _reconcile_subscribers_columns(conn: asyncpg.Connection, force_refresh
     return cols
 
 
+async def _reconcile_support_tickets_columns(conn: asyncpg.Connection) -> set[str]:
+    for col_name, col_type in EXPECTED_SUPPORT_TICKET_DDL_COLUMNS:
+        try:
+            await conn.execute(
+                f"ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS {col_name} {col_type};"
+            )
+        except Exception as exc:
+            logger.debug("support_tickets column add skipped for %s: %s", col_name, exc)
+    rows = await conn.fetch(
+        """
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'support_tickets';
+        """
+    )
+    return {str(r["column_name"]) for r in rows}
+
+
 async def ensure_subscribers_schema() -> None:
     ddl_statements = [
         """
@@ -1296,13 +1406,18 @@ async def ensure_subscribers_schema() -> None:
         """
         CREATE TABLE IF NOT EXISTS support_tickets (
             id SERIAL PRIMARY KEY,
+            ticket_id VARCHAR(32) UNIQUE,
             telegram_id BIGINT NOT NULL,
             username TEXT,
-            preferred_language VARCHAR(8),
-            original_message TEXT NOT NULL,
+            preferred_language VARCHAR(16) DEFAULT 'en',
+            category VARCHAR(64) DEFAULT 'help_feedback',
+            message_text TEXT,
+            original_message TEXT,
             english_translation TEXT,
             status VARCHAR(24) DEFAULT 'open',
-            created_at TIMESTAMPTZ DEFAULT NOW()
+            email_dispatched BOOLEAN DEFAULT FALSE,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            closed_at TIMESTAMPTZ
         );
         """,
         """
@@ -1319,6 +1434,7 @@ async def ensure_subscribers_schema() -> None:
         CREATE TABLE IF NOT EXISTS daily_deliveries (
             telegram_id BIGINT NOT NULL,
             edition_date DATE NOT NULL,
+            message_id BIGINT,
             delivered_at TIMESTAMPTZ DEFAULT NOW(),
             PRIMARY KEY (telegram_id, edition_date)
         );
@@ -1329,10 +1445,252 @@ async def ensure_subscribers_schema() -> None:
         async with pool.acquire() as conn:
             for stmt in ddl_statements:
                 await conn.execute(stmt)
+            await conn.execute("ALTER TABLE daily_deliveries ADD COLUMN IF NOT EXISTS message_id BIGINT;")
             cols = await _reconcile_subscribers_columns(conn, force_refresh=True)
-            logger.info("Database schema verified successfully. subscribers columns=%s", sorted(cols))
+            tkt_cols = await _reconcile_support_tickets_columns(conn)
+            logger.info(
+                "Database schema verified successfully. subscribers=%s | support_tickets=%s",
+                sorted(cols),
+                sorted(tkt_cols),
+            )
     except Exception as exc:
         logger.warning("Schema check notice: %s", exc)
+
+
+async def record_daily_delivery_with_message_id(
+    telegram_id: int,
+    edition_date_obj: date,
+    message_id: Optional[int],
+) -> None:
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("ALTER TABLE daily_deliveries ADD COLUMN IF NOT EXISTS message_id BIGINT;")
+            await conn.execute(
+                """
+                INSERT INTO daily_deliveries (telegram_id, edition_date, message_id, delivered_at)
+                VALUES ($1, $2, $3, NOW())
+                ON CONFLICT (telegram_id, edition_date)
+                DO UPDATE SET
+                    message_id = COALESCE(EXCLUDED.message_id, daily_deliveries.message_id),
+                    delivered_at = NOW();
+                """,
+                telegram_id,
+                edition_date_obj,
+                message_id,
+            )
+    except Exception as exc:
+        logger.debug("record_daily_delivery_with_message_id skipped: %s", exc)
+
+
+async def cleanup_prior_daily_deliveries(
+    bot,
+    chat_id: int,
+    telegram_id: int,
+    today_ist: date,
+) -> None:
+    """Deletes previous daily cards tracked in daily_deliveries while keeping pinned cards exempt."""
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("ALTER TABLE daily_deliveries ADD COLUMN IF NOT EXISTS message_id BIGINT;")
+            rows = await conn.fetch(
+                """
+                SELECT edition_date, message_id
+                FROM daily_deliveries
+                WHERE telegram_id = $1
+                  AND edition_date < $2
+                  AND message_id IS NOT NULL
+                ORDER BY edition_date DESC
+                LIMIT 10;
+                """,
+                telegram_id,
+                today_ist,
+            )
+    except Exception as exc:
+        logger.debug("cleanup_prior_daily_deliveries DB read skipped: %s", exc)
+        return
+
+    if not rows:
+        return
+
+    pinned_msg_id: Optional[int] = None
+    try:
+        chat_obj = await bot.get_chat(chat_id=chat_id)
+        if getattr(chat_obj, "pinned_message", None) and getattr(chat_obj.pinned_message, "message_id", None):
+            pinned_msg_id = int(chat_obj.pinned_message.message_id)
+    except Exception as exc:
+        logger.debug("Could not fetch pinned_message for chat %s: %s", chat_id, exc)
+
+    deleted_dates: list[date] = []
+    for r in rows:
+        mid = int(r["message_id"])
+        ed_dt = r["edition_date"]
+        if pinned_msg_id is not None and mid == pinned_msg_id:
+            logger.info("Skipping pinned daily card msg_id=%s (edition=%s) for uid=%s", mid, ed_dt, telegram_id)
+            continue
+        try:
+            await bot.delete_message(chat_id=chat_id, message_id=mid)
+            deleted_dates.append(ed_dt)
+        except Exception:
+            pass
+
+    if deleted_dates:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE daily_deliveries
+                    SET message_id = NULL
+                    WHERE telegram_id = $1 AND edition_date = ANY($2::date[]);
+                    """,
+                    telegram_id,
+                    deleted_dates,
+                )
+        except Exception:
+            pass
+
+
+async def _send_support_email_smtp(
+    ticket_id: str,
+    telegram_id: int,
+    username: str,
+    lang: str,
+    message_text: str,
+    english_translation: str,
+) -> bool:
+    if not (SMTP_HOST and SMTP_USER and SMTP_APP_PASSWORD and SUPPORT_ALERT_EMAIL_TO):
+        return False
+
+    def _send_sync() -> None:
+        msg = EmailMessage()
+        msg["Subject"] = f"[AURA Support] {ticket_id} | Lang={lang}"
+        msg["From"] = SMTP_USER
+        msg["To"] = SUPPORT_ALERT_EMAIL_TO
+        body_lines = [
+            f"Ticket ID: {ticket_id}",
+            f"Telegram ID: {telegram_id}",
+            f"Username/Name: {username or 'N/A'}",
+            f"Preferred Language: {lang}",
+            "",
+            "Message:",
+            message_text,
+        ]
+        if lang != "en" and english_translation:
+            body_lines.extend(["", "English Translation:", english_translation])
+        msg.set_content("\n".join(body_lines))
+
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as server:
+            server.ehlo()
+            server.starttls()
+            server.ehlo()
+            server.login(SMTP_USER, SMTP_APP_PASSWORD)
+            server.send_message(msg)
+
+    try:
+        await asyncio.to_thread(_send_sync)
+        return True
+    except Exception as exc:
+        logger.warning("Gmail SMTP dispatch failed for ticket %s: %s", ticket_id, exc)
+        return False
+
+
+async def _insert_support_ticket_record(
+    ticket_id: str,
+    telegram_id: int,
+    username: str,
+    lang: str,
+    category: str,
+    message_text: str,
+    english_translation: str,
+    email_dispatched: bool,
+) -> None:
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        cols = await _reconcile_support_tickets_columns(conn)
+        candidate = {
+            "ticket_id": ticket_id,
+            "telegram_id": telegram_id,
+            "username": username,
+            "preferred_language": lang,
+            "category": category,
+            "message_text": message_text,
+            "original_message": message_text,
+            "english_translation": english_translation,
+            "status": "open",
+            "email_dispatched": email_dispatched,
+        }
+        ins_cols: list[str] = []
+        placeholders: list[str] = []
+        params: list[object] = []
+        for k, v in candidate.items():
+            if k in cols:
+                ins_cols.append(k)
+                params.append(v)
+                placeholders.append(f"${len(params)}")
+        if "created_at" in cols:
+            ins_cols.append("created_at")
+            placeholders.append("NOW()")
+        sql = f"INSERT INTO support_tickets ({', '.join(ins_cols)}) VALUES ({', '.join(placeholders)});"
+        await conn.execute(sql, *params)
+
+
+async def _lookup_ticket_in_db(ticket_id: str) -> Optional[dict]:
+    norm_id = (ticket_id or "").strip().upper()
+    if not norm_id:
+        return None
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        cols = await _reconcile_support_tickets_columns(conn)
+        if "ticket_id" not in cols:
+            return None
+        row = await conn.fetchrow(
+            """
+            SELECT *
+            FROM support_tickets
+            WHERE UPPER(ticket_id) = $1
+            ORDER BY created_at DESC NULLS LAST
+            LIMIT 1;
+            """,
+            norm_id,
+        )
+        return record_to_dict(row) if row else None
+
+
+async def _mark_ticket_replied_in_db(
+    ticket_id: Optional[str],
+    telegram_id: int,
+) -> None:
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        cols = await _reconcile_support_tickets_columns(conn)
+        set_parts: list[str] = []
+        if "status" in cols:
+            set_parts.append("status = 'replied'")
+        if "closed_at" in cols:
+            set_parts.append("closed_at = NOW()")
+        if not set_parts:
+            return
+        if ticket_id and "ticket_id" in cols:
+            await conn.execute(
+                f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($1);",
+                ticket_id.strip(),
+            )
+        else:
+            await conn.execute(
+                f"""
+                UPDATE support_tickets
+                SET {', '.join(set_parts)}
+                WHERE id = (
+                    SELECT id FROM support_tickets
+                    WHERE telegram_id = $1
+                    ORDER BY created_at DESC NULLS LAST
+                    LIMIT 1
+                );
+                """,
+                telegram_id,
+            )
 
 
 async def _execute_dynamic_subscriber_upsert(
@@ -1817,8 +2175,8 @@ async def deliver_card_to_chat(
     delete_triggered_message_id: Optional[int] = None,
     show_gold_silver: bool = True,
     show_weather: bool = True,
-) -> None:
-    """Delivers the daily card with deity image, clears older cards, and tracks the new card."""
+) -> Optional[int]:
+    """Delivers the daily card with deity image, clears older cards, tracks delivery, and returns msg_id."""
     if context is not None:
         context.user_data["pre_card_mode"] = False
         context.user_data.pop("confirm_msg_id", None)
@@ -1835,6 +2193,7 @@ async def deliver_card_to_chat(
     reply_markup = build_daily_action_keyboard(telegram_id, lang, str(target_date))
     deity_path = resolve_deity_image_path(target_date)
 
+    await cleanup_prior_daily_deliveries(bot, chat_id=chat_id, telegram_id=telegram_id, today_ist=target_date)
     await clear_previous_cards(bot, chat_id=chat_id, keep_msg_id=None, context=context)
 
     if delete_triggered_message_id:
@@ -1843,6 +2202,7 @@ async def deliver_card_to_chat(
         except Exception:
             pass
 
+    delivered_msg_id: Optional[int] = None
     if deity_path:
         cache_key = deity_path.name
         try:
@@ -1867,8 +2227,10 @@ async def deliver_card_to_chat(
                         )
                 if sent_photo.photo:
                     CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
-                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=True)
-                return
+                delivered_msg_id = sent_photo.message_id
+                _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=True)
+                await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+                return delivered_msg_id
             else:
                 if cached_file_id:
                     sent_photo = await bot.send_photo(chat_id=chat_id, photo=cached_file_id)
@@ -1884,8 +2246,10 @@ async def deliver_card_to_chat(
                     parse_mode=ParseMode.HTML,
                     reply_markup=reply_markup,
                 )
-                _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
-                return
+                delivered_msg_id = sent_msg.message_id
+                _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=False)
+                await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+                return delivered_msg_id
         except Exception as exc:
             logger.warning("Deity photo send fallback (%s): %s", deity_path, exc)
 
@@ -1895,7 +2259,10 @@ async def deliver_card_to_chat(
         parse_mode=ParseMode.HTML,
         reply_markup=reply_markup,
     )
-    _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
+    delivered_msg_id = sent_msg.message_id
+    _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=False)
+    await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+    return delivered_msg_id
 
 
 async def send_card_with_deity_image(
@@ -1904,17 +2271,20 @@ async def send_card_with_deity_image(
     text: str,
     reply_markup: Optional[InlineKeyboardMarkup],
     target_date: date,
-) -> None:
+) -> Optional[int]:
     chat_id = update.effective_chat.id if update.effective_chat else None
+    telegram_id = update.effective_user.id if update.effective_user else chat_id
     query = update.callback_query
     if not chat_id:
         await safe_edit_or_reply(update, context, text, reply_markup=reply_markup)
-        return
+        return None
 
     context.user_data["pre_card_mode"] = False
     context.user_data.pop("confirm_msg_id", None)
     delete_msg_id = query.message.message_id if (query and query.message) else None
 
+    if telegram_id:
+        await cleanup_prior_daily_deliveries(context.bot, chat_id=chat_id, telegram_id=telegram_id, today_ist=target_date)
     await clear_previous_cards(context.bot, chat_id=chat_id, keep_msg_id=None, context=context)
     if delete_msg_id:
         try:
@@ -1922,6 +2292,7 @@ async def send_card_with_deity_image(
         except Exception:
             pass
 
+    delivered_msg_id: Optional[int] = None
     deity_path = resolve_deity_image_path(target_date)
     if deity_path:
         cache_key = deity_path.name
@@ -1947,8 +2318,11 @@ async def send_card_with_deity_image(
                         )
                 if sent_photo.photo:
                     CACHED_DEITY_PHOTO_IDS[cache_key] = sent_photo.photo[-1].file_id
-                _record_card_message_id(chat_id, sent_photo.message_id, context=context, is_caption=True)
-                return
+                delivered_msg_id = sent_photo.message_id
+                _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=True)
+                if telegram_id:
+                    await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+                return delivered_msg_id
             else:
                 if cached_file_id:
                     sent_photo = await context.bot.send_photo(chat_id=chat_id, photo=cached_file_id)
@@ -1964,8 +2338,11 @@ async def send_card_with_deity_image(
                     parse_mode=ParseMode.HTML,
                     reply_markup=reply_markup,
                 )
-                _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
-                return
+                delivered_msg_id = sent_msg.message_id
+                _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=False)
+                if telegram_id:
+                    await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+                return delivered_msg_id
         except Exception as exc:
             logger.warning("Deity photo send fallback (%s): %s", deity_path, exc)
 
@@ -1975,7 +2352,11 @@ async def send_card_with_deity_image(
         parse_mode=ParseMode.HTML,
         reply_markup=reply_markup,
     )
-    _record_card_message_id(chat_id, sent_msg.message_id, context=context, is_caption=False)
+    delivered_msg_id = sent_msg.message_id
+    _record_card_message_id(chat_id, delivered_msg_id, context=context, is_caption=False)
+    if telegram_id:
+        await record_daily_delivery_with_message_id(telegram_id, target_date, delivered_msg_id)
+    return delivered_msg_id
 
 
 # ---------------------------------------------------------------------------
@@ -2817,10 +3198,20 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
         )
         return FEEDBACK_TEXT
 
+    ticket_id = generate_ticket_id(datetime.now(IST))
     english_translation = (
-        await translate_text_via_google(feedback_body, lang, "en")
+        await translate_text_resilient(feedback_body, lang, "en")
         if lang != "en"
         else feedback_body
+    )
+
+    email_sent = await _send_support_email_smtp(
+        ticket_id=ticket_id,
+        telegram_id=telegram_id,
+        username=username,
+        lang=lang,
+        message_text=feedback_body,
+        english_translation=english_translation,
     )
 
     try:
@@ -2836,28 +3227,24 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 lang,
                 feedback_body,
             )
-            try:
-                await conn.execute(
-                    """
-                    INSERT INTO support_tickets (telegram_id, username, preferred_language, original_message, english_translation)
-                    VALUES ($1, $2, $3, $4, $5);
-                    """,
-                    telegram_id,
-                    username,
-                    lang,
-                    feedback_body,
-                    english_translation,
-                )
-            except Exception:
-                pass
+        await _insert_support_ticket_record(
+            ticket_id=ticket_id,
+            telegram_id=telegram_id,
+            username=username,
+            lang=lang,
+            category="help_feedback",
+            message_text=feedback_body,
+            english_translation=english_translation,
+            email_dispatched=email_sent,
+        )
     except Exception as exc:
-        logger.warning("Support feedback DB insert notice: %s", exc)
+        logger.warning("Support feedback/ticket DB insert notice (%s): %s", ticket_id, exc)
 
     admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
     forward_failed_reason: Optional[str] = None
     if admin_cfg_err or admin_chat_id is None:
         forward_failed_reason = admin_cfg_err or "ADMIN_SUPPORT_CHAT_ID missing"
-        logger.error("ADMIN_SUPPORT_CHAT_ID forward skipped for uid=%s: %s", telegram_id, forward_failed_reason)
+        logger.error("ADMIN_SUPPORT_CHAT_ID forward skipped for ticket=%s: %s", ticket_id, forward_failed_reason)
     else:
         try:
             lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
@@ -2870,21 +3257,23 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 chat_id=admin_chat_id,
                 text=(
                     f"📩 <b>AURA Help &amp; Feedback</b>\n"
+                    f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n"
                     f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
-                    f"• <b>Lang:</b> {lang_eng_name} ({lang})\n\n"
+                    f"• <b>Lang:</b> {lang_eng_name} ({lang})\n"
+                    f"• <b>Email Alert:</b> {'Sent ✅' if email_sent else 'Skipped'}\n\n"
                     f"<b>Original Message:</b>\n{feedback_body}"
                     f"{translation_section}\n\n"
-                    f"<i>Reply to this message or use /reply {telegram_id} &lt;message&gt;</i>"
+                    f"<i>Reply to this message or use /reply {ticket_id} &lt;message&gt;</i>"
                 ),
                 parse_mode=ParseMode.HTML,
             )
-            logger.info("Admin support DM forwarded to chat_id=%s from uid=%s", admin_chat_id, telegram_id)
+            logger.info("Admin support DM forwarded to chat_id=%s for ticket=%s", admin_chat_id, ticket_id)
         except Exception as exc:
             forward_failed_reason = str(exc)
             logger.error(
-                "Admin support DM send_message FAILED to chat_id=%s from uid=%s: %s",
+                "Admin support DM send_message FAILED to chat_id=%s for ticket=%s: %s",
                 admin_chat_id,
-                telegram_id,
+                ticket_id,
                 exc,
             )
 
@@ -2895,32 +3284,39 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
     if forward_failed_reason:
         status_note = f"\n\n<i>⚠️ Admin DM delivery notice: {forward_failed_reason}</i>"
     await update.message.reply_text(
-        f"{hdr}{c['help_received']}{status_note}",
+        f"{hdr}{c['help_received'].format(ticket_id=ticket_id)}{status_note}",
         parse_mode=ParseMode.HTML,
         reply_markup=kb,
     )
     return ConversationHandler.END
 
 
-def _extract_target_uid_from_admin_reply(update: Update) -> Optional[int]:
+def _extract_ticket_and_uid_from_admin_reply(update: Update) -> tuple[Optional[str], Optional[int]]:
     msg = update.message
     if not msg or not msg.reply_to_message:
-        return None
+        return None, None
     ref_text = msg.reply_to_message.text or msg.reply_to_message.caption or ""
-    match = re.search(r"User ID:\s*(\d+)", ref_text)
-    if match:
-        return int(match.group(1))
-    return None
+    tkt_match = re.search(r"(TKT-\d{8}-[A-Z0-9]{4})", ref_text, re.IGNORECASE)
+    uid_match = re.search(r"User ID:\s*(\d+)", ref_text)
+    tkt = tkt_match.group(1).upper() if tkt_match else None
+    uid = int(uid_match.group(1)) if uid_match else None
+    return tkt, uid
 
 
 async def _deliver_bilingual_support_reply(
     bot,
     target_uid: int,
     english_reply: str,
+    preferred_lang: Optional[str] = None,
+    ticket_id: Optional[str] = None,
 ) -> tuple[bool, str, str]:
-    user_lang, _ = await _get_user_lang_and_row(target_uid, "en")
+    db_lang, _ = await _get_user_lang_and_row(target_uid, preferred_lang or "en")
+    user_lang = (preferred_lang or db_lang or "en").split("-")[0].lower()
+    if user_lang not in LANGUAGES:
+        user_lang = "en"
+
     if user_lang != "en":
-        localized_reply = await translate_text_via_google(english_reply, "en", user_lang)
+        localized_reply = await translate_text_resilient(english_reply, "en", user_lang)
         if localized_reply and localized_reply.strip() != english_reply.strip():
             # Regional language first, followed by English
             body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
@@ -2928,10 +3324,12 @@ async def _deliver_bilingual_support_reply(
             body = english_reply
     else:
         body = english_reply
+
+    footer = f"\n\n<i>Ticket: <code>{ticket_id}</code></i>" if ticket_id else ""
     try:
         await bot.send_message(
             chat_id=target_uid,
-            text=f"💬 <b>AURA Support Reply:</b>\n{body}",
+            text=f"💬 <b>AURA Support Reply:</b>\n{body}{footer}",
             parse_mode=ParseMode.HTML,
         )
         return True, user_lang, ""
@@ -2940,31 +3338,87 @@ async def _deliver_bilingual_support_reply(
 
 
 async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
-    if admin_chat_id is None or update.effective_chat.id != admin_chat_id:
+    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    actual_chat_id = update.effective_chat.id if update.effective_chat else None
+    if admin_chat_id is None:
+        logger.warning("ADMIN_SUPPORT_CHAT_ID misconfigured (%s) when /reply called in chat=%s", admin_err, actual_chat_id)
+        if update.message:
+            await update.message.reply_text(f"⚠️ Support chat misconfigured: {admin_err}")
         return
-    if not context.args or len(context.args) < 2:
-        await update.message.reply_text("Usage: /reply <telegram_id> <English message>")
-        return
-    try:
-        target_uid = int(context.args[0])
-    except ValueError:
-        await update.message.reply_text("Invalid telegram_id.")
+    if actual_chat_id != admin_chat_id:
+        logger.warning(
+            "ADMIN_SUPPORT_CHAT_ID mismatch: configured=%s actual=%s",
+            admin_chat_id,
+            actual_chat_id,
+        )
+        if update.message:
+            await update.message.reply_text(
+                f"⚠️ Unauthorized support chat ({actual_chat_id}). Expected {admin_chat_id}."
+            )
         return
 
+    if not context.args or len(context.args) < 2:
+        await update.message.reply_text("Usage: /reply <TKT-YYYYMMDD-XXXX or telegram_id> <message>")
+        return
+
+    first_arg = context.args[0].strip()
     english_reply = " ".join(context.args[1:]).strip()
-    ok, user_lang, err = await _deliver_bilingual_support_reply(context.bot, target_uid, english_reply)
-    if ok:
-        await update.message.reply_text(f"✅ Sent to {target_uid} ({user_lang}).")
+    if not english_reply:
+        await update.message.reply_text("⚠️ Reply message cannot be empty.")
+        return
+
+    resolved_ticket_id: Optional[str] = None
+    resolved_lang: Optional[str] = None
+    target_uid: Optional[int] = None
+
+    if TICKET_ID_PATTERN.match(first_arg):
+        resolved_ticket_id = first_arg.upper()
+        try:
+            tkt_row = await _lookup_ticket_in_db(resolved_ticket_id)
+        except Exception as exc:
+            logger.warning("Ticket DB lookup failed for %s: %s", resolved_ticket_id, exc)
+            tkt_row = None
+        if not tkt_row:
+            await update.message.reply_text(f"⚠️ Ticket <code>{resolved_ticket_id}</code> not found in database.", parse_mode=ParseMode.HTML)
+            return
+        target_uid = int(tkt_row["telegram_id"])
+        resolved_lang = tkt_row.get("preferred_language") or "en"
     else:
-        await update.message.reply_text(f"⚠️ Failed to send to {target_uid}: {err}")
+        try:
+            target_uid = int(first_arg)
+        except ValueError:
+            await update.message.reply_text("⚠️ Invalid ticket ID or telegram_id.")
+            return
+
+    ok, user_lang, err = await _deliver_bilingual_support_reply(
+        context.bot,
+        target_uid,
+        english_reply,
+        preferred_lang=resolved_lang,
+        ticket_id=resolved_ticket_id,
+    )
+    if ok:
+        try:
+            await _mark_ticket_replied_in_db(resolved_ticket_id, target_uid)
+        except Exception as exc:
+            logger.warning("Failed marking ticket replied (%s): %s", resolved_ticket_id, exc)
+        label = resolved_ticket_id or str(target_uid)
+        await update.message.reply_text(f"✅ Sent to {label} ({user_lang}).")
+    else:
+        await update.message.reply_text(f"⚠️ Failed to send to {resolved_ticket_id or target_uid}: {err}")
 
 
 async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    actual_chat_id = update.effective_chat.id if update.effective_chat else None
     if admin_chat_id is None or not update.message:
         return
-    if update.effective_chat.id != admin_chat_id:
+    if actual_chat_id != admin_chat_id:
+        logger.warning(
+            "ADMIN_SUPPORT_CHAT_ID mismatch on forwarded reply: configured=%s actual=%s",
+            admin_chat_id,
+            actual_chat_id,
+        )
         return
     if not update.message.reply_to_message:
         return
@@ -2974,19 +3428,42 @@ async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes
         await update.message.reply_text("⚠️ Please type a non-empty text reply when replying to a support ticket.")
         return
 
-    target_uid = _extract_target_uid_from_admin_reply(update)
+    extracted_tkt, extracted_uid = _extract_ticket_and_uid_from_admin_reply(update)
+    resolved_lang: Optional[str] = None
+    target_uid: Optional[int] = extracted_uid
+
+    if extracted_tkt:
+        try:
+            tkt_row = await _lookup_ticket_in_db(extracted_tkt)
+            if tkt_row:
+                target_uid = int(tkt_row["telegram_id"])
+                resolved_lang = tkt_row.get("preferred_language") or "en"
+        except Exception as exc:
+            logger.warning("Ticket lookup on forwarded reply (%s): %s", extracted_tkt, exc)
+
     if not target_uid:
         await update.message.reply_text(
-            "⚠️ Could not find a valid User ID on the replied message. "
-            "Reply directly to a forwarded 'AURA Help & Feedback' message or use /reply <telegram_id> <message>."
+            "⚠️ Could not find a valid Ticket ID or User ID on the replied message. "
+            "Reply directly to a forwarded 'AURA Help & Feedback' message or use /reply TKT-YYYYMMDD-XXXX <message>."
         )
         return
 
-    ok, user_lang, err = await _deliver_bilingual_support_reply(context.bot, target_uid, english_reply)
+    ok, user_lang, err = await _deliver_bilingual_support_reply(
+        context.bot,
+        target_uid,
+        english_reply,
+        preferred_lang=resolved_lang,
+        ticket_id=extracted_tkt,
+    )
     if ok:
-        await update.message.reply_text(f"✅ Delivered reply to user {target_uid} ({user_lang}).")
+        try:
+            await _mark_ticket_replied_in_db(extracted_tkt, target_uid)
+        except Exception as exc:
+            logger.warning("Failed marking ticket replied on forwarded message (%s): %s", extracted_tkt, exc)
+        label = extracted_tkt or str(target_uid)
+        await update.message.reply_text(f"✅ Delivered reply to {label} ({user_lang}).")
     else:
-        await update.message.reply_text(f"⚠️ Failed to deliver reply to {target_uid}: {err}")
+        await update.message.reply_text(f"⚠️ Failed to deliver reply to {extracted_tkt or target_uid}: {err}")
 
 
 async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -3145,7 +3622,7 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
     if admin_chat_id is not None and update.effective_chat.id == admin_chat_id:
         if update.message and update.message.reply_to_message:
             await admin_reply_to_forwarded_message(update, context)
-            return ConversationHandler.END
+        return ConversationHandler.END
 
     if context.user_data.get("awaiting_feedback"):
         return await save_help_feedback_message(update, context)
@@ -3343,7 +3820,7 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
 # ---------------------------------------------------------------------------
 # Instant Sample Card, Rating, Translate & Erasure
 # (Daily 04:30 AM IST delivery is owned exclusively by build_daily_cache.py
-#  + broadcast_daily.py)
+# + broadcast_daily.py)
 # ---------------------------------------------------------------------------
 def _build_card_message_from_cache(
     cache: dict,
@@ -3409,7 +3886,6 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
     context.user_data.pop("profile_panel_msg_id", None)
 
     telegram_id = update.effective_user.id
-    chat_id = update.effective_chat.id if update.effective_chat else telegram_id
     today_ist = datetime.now(IST).date()
 
     sub = {}
@@ -3457,7 +3933,6 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
         reply_markup=build_daily_action_keyboard(telegram_id, lang, str(today_ist)),
         target_date=today_ist,
     )
-    _record_card_message_id(chat_id, None, context=context)
 
 
 async def rating_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
