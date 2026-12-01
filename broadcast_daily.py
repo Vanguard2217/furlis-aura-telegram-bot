@@ -11,6 +11,12 @@ from typing import Dict, List, Optional, Set
 import aiohttp
 import asyncpg
 
+from build_daily_cache import (
+    build_daily_cache_for_date,
+    localize_locality_label as _cache_localize_locality_label,
+    translate_text_resilient as _cache_translate_text_resilient,
+)
+
 logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     level=logging.INFO,
@@ -584,59 +590,12 @@ def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
 
 
 async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
-    src = (source_lang or "auto").split("-")[0].lower()
-    tgt = (target_lang or "en").split("-")[0].lower()
-    if not text.strip() or src == tgt:
-        return text
-    try:
-        params = {"client": "gtx", "sl": src, "tl": tgt, "dt": "t", "q": text}
-        async with aiohttp.ClientSession() as session:
-            async with session.get(
-                "https://translate.googleapis.com/translate_a/single",
-                params=params,
-                timeout=aiohttp.ClientTimeout(total=8),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    if isinstance(data, list) and data and isinstance(data[0], list):
-                        translated = "".join(part[0] for part in data[0] if part and part[0]).strip()
-                        if translated:
-                            return translated
-    except Exception as exc:
-        logger.debug("Translation skipped (%s -> %s): %s", src, tgt, exc)
-    return text
+    return await _cache_translate_text_resilient(text, source_lang=source_lang, target_lang=target_lang)
 
 
 async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
-    """Deterministic lookup for known cities/localities across all 6 languages with translation fallback."""
-    tgt = (target_lang or "en").split("-")[0].lower()
-    if tgt not in AURA_HEADERS:
-        tgt = "en"
-    base_val = (raw_loc or "Chennai").strip() or "Chennai"
-    parts = [p.strip() for p in base_val.split(",") if p.strip()]
-    if not parts:
-        city_key = normalize_city_key(base_val)
-        if city_key in CITY_DISPLAY_NAMES:
-            return CITY_DISPLAY_NAMES[city_key].get(tgt) or CITY_DISPLAY_NAMES[city_key]["en"]
-        return extract_canonical_city_name(base_val)
-
-    localized_parts: List[str] = []
-    for part in parts:
-        norm = re.sub(r"\s+", " ", part.lower()).strip()
-        alias_key = CANONICAL_CITY_ALIASES.get(norm)
-        curated = (
-            CURATED_LOCALITY_TRANSLATIONS.get(norm)
-            or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key else None)
-        )
-        if curated:
-            localized_parts.append(curated.get(tgt) or curated.get("en") or part)
-        elif tgt == "en":
-            localized_parts.append(part.title() if part.isascii() and part.islower() else part)
-        else:
-            translated = await translate_text_via_google(part, "auto", tgt)
-            localized_parts.append((translated or part).strip() or part)
-
-    return ", ".join(localized_parts)
+    """Delegates to build_daily_cache's deterministic + resilient locality localizer."""
+    return await _cache_localize_locality_label(raw_loc, target_lang)
 
 
 def parse_payload(raw_payload) -> dict:
@@ -853,11 +812,13 @@ async def ensure_subscribers_schema(pool: asyncpg.Pool) -> None:
             CREATE TABLE IF NOT EXISTS daily_deliveries (
                 telegram_id BIGINT NOT NULL,
                 edition_date DATE NOT NULL,
+                message_id BIGINT,
                 delivered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 PRIMARY KEY (telegram_id, edition_date)
             );
             """
         )
+        await conn.execute("ALTER TABLE daily_deliveries ADD COLUMN IF NOT EXISTS message_id BIGINT;")
 
 
 async def fetch_already_delivered_ids(pool: asyncpg.Pool, edition_date_obj: date) -> Set[int]:
@@ -869,18 +830,106 @@ async def fetch_already_delivered_ids(pool: asyncpg.Pool, edition_date_obj: date
         return {int(r["telegram_id"]) for r in rows}
 
 
-async def record_confirmed_delivery(pool: asyncpg.Pool, telegram_id: int, edition_date_obj: date) -> None:
+async def record_confirmed_delivery(
+    pool: asyncpg.Pool,
+    telegram_id: int,
+    edition_date_obj: date,
+    message_id: Optional[int] = None,
+) -> None:
     """Recorded strictly AFTER Telegram returns HTTP 200 OK."""
     async with pool.acquire() as conn:
         await conn.execute(
             """
-            INSERT INTO daily_deliveries (telegram_id, edition_date, delivered_at)
-            VALUES ($1, $2, NOW())
-            ON CONFLICT (telegram_id, edition_date) DO NOTHING;
+            INSERT INTO daily_deliveries (telegram_id, edition_date, message_id, delivered_at)
+            VALUES ($1, $2, $3, NOW())
+            ON CONFLICT (telegram_id, edition_date)
+            DO UPDATE SET
+                message_id = COALESCE(EXCLUDED.message_id, daily_deliveries.message_id),
+                delivered_at = NOW();
             """,
             telegram_id,
             edition_date_obj,
+            message_id,
         )
+
+
+async def _get_pinned_message_id(session: aiohttp.ClientSession, chat_id: int) -> Optional[int]:
+    try:
+        async with session.post(
+            f"{TELEGRAM_API_BASE}/getChat",
+            json={"chat_id": chat_id},
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as resp:
+            if resp.status == 200:
+                data = await resp.json()
+                pinned = (data.get("result") or {}).get("pinned_message") or {}
+                pid = pinned.get("message_id")
+                return int(pid) if pid is not None else None
+    except Exception as exc:
+        logger.debug("Could not inspect pinned message for %s: %s", chat_id, exc)
+    return None
+
+
+async def cleanup_previous_unpinned_cards(
+    session: aiohttp.ClientSession,
+    pool: asyncpg.Pool,
+    telegram_id: int,
+    today_ist: date,
+) -> None:
+    """Deletes previous daily cards for this user while keeping any pinned card exempt."""
+    async with pool.acquire() as conn:
+        prior_rows = await conn.fetch(
+            """
+            SELECT edition_date, message_id
+            FROM daily_deliveries
+            WHERE telegram_id = $1
+              AND edition_date < $2
+              AND message_id IS NOT NULL
+            ORDER BY edition_date DESC
+            LIMIT 10;
+            """,
+            telegram_id,
+            today_ist,
+        )
+    if not prior_rows:
+        return
+
+    pinned_id = await _get_pinned_message_id(session, telegram_id)
+    deleted_dates: List[date] = []
+
+    for r in prior_rows:
+        msg_id = int(r["message_id"])
+        ed_dt = r["edition_date"]
+        if pinned_id is not None and msg_id == pinned_id:
+            logger.info(
+                "Skipping delete of pinned card msg_id=%s (edition=%s) for user %s.",
+                msg_id,
+                ed_dt,
+                telegram_id,
+            )
+            continue
+        try:
+            async with session.post(
+                f"{TELEGRAM_API_BASE}/deleteMessage",
+                json={"chat_id": telegram_id, "message_id": msg_id},
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status == 200:
+                    deleted_dates.append(ed_dt)
+        except Exception as exc:
+            logger.debug("Prior card delete skipped for user %s msg %s: %s", telegram_id, msg_id, exc)
+
+    if deleted_dates:
+        async with pool.acquire() as conn:
+            await conn.execute(
+                """
+                UPDATE daily_deliveries
+                SET message_id = NULL
+                WHERE telegram_id = $1 AND edition_date = ANY($2::date[]);
+                """,
+                telegram_id,
+                deleted_dates,
+            )
 
 
 def _is_permanent_block_error(status: int, err_text: str) -> bool:
@@ -919,6 +968,7 @@ async def send_telegram_message(
         "disable_web_page_preview": True,
     }
     async with semaphore:
+        await cleanup_previous_unpinned_cards(session, pool, telegram_id, edition_date_obj)
         for attempt in range(3):
             try:
                 async with session.post(
@@ -927,7 +977,15 @@ async def send_telegram_message(
                     timeout=aiohttp.ClientTimeout(total=15),
                 ) as resp:
                     if resp.status == 200:
-                        await record_confirmed_delivery(pool, telegram_id, edition_date_obj)
+                        msg_id: Optional[int] = None
+                        try:
+                            resp_json = await resp.json()
+                            raw_mid = (resp_json.get("result") or {}).get("message_id")
+                            if raw_mid is not None:
+                                msg_id = int(raw_mid)
+                        except Exception:
+                            msg_id = None
+                        await record_confirmed_delivery(pool, telegram_id, edition_date_obj, message_id=msg_id)
                         return "delivered"
                     if resp.status == 429:
                         data = await resp.json()
@@ -1056,10 +1114,27 @@ async def main() -> None:
                 "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
                 today_ist,
             )
+
+        if not cache_rows:
+            logger.warning(
+                "Cache for %s missing at broadcast time; invoking inline cache builder first...",
+                edition_str,
+            )
+            try:
+                await build_daily_cache_for_date(today_ist)
+                async with pool.acquire() as conn:
+                    cache_rows = await conn.fetch(
+                        "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
+                        today_ist,
+                    )
+            except Exception as exc:
+                logger.error("Inline cache build failed for %s: %s", edition_str, exc)
+
+        async with pool.acquire() as conn:
             if not cache_rows:
                 used_fallback_cache = True
                 logger.warning(
-                    "No cache rows found for exact date %s; falling back to latest edition.",
+                    "No cache rows found for exact date %s even after inline build; falling back to latest edition.",
                     edition_str,
                 )
                 cache_rows = await conn.fetch(
