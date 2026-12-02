@@ -1773,7 +1773,9 @@ def build_application() -> Application:
 async def _run_async() -> None:
     app = build_application()
     runner = web.AppRunner(web.Application())
+    runner.app.router.add_get("/", health_handler)
     runner.app.router.add_get("/health", health_handler)
+    runner.app.router.add_get("/healthz", health_handler)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
