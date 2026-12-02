@@ -1,37 +1,36 @@
-import os
-import re
-import json
-import time
-import signal
-import random
 import asyncio
+import json
 import logging
+import os
+import random
+import re
+import signal
 import smtplib
+import time
+from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
-from datetime import datetime, date, timezone, timedelta
 from typing import Optional
 
 import aiohttp
 import asyncpg
 from aiohttp import web
-
 from telegram import (
-    Update,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    Update,
 )
 from telegram.constants import ParseMode
 from telegram.error import BadRequest
 from telegram.ext import (
     Application,
     ApplicationBuilder,
-    CommandHandler,
     CallbackQueryHandler,
-    MessageHandler,
-    ConversationHandler,
-    TypeHandler,
+    CommandHandler,
     ContextTypes,
+    ConversationHandler,
+    MessageHandler,
+    TypeHandler,
     filters,
 )
 
@@ -44,11 +43,19 @@ logging.basicConfig(
 )
 logger = logging.getLogger("aura_bot")
 
-BOT_TOKEN = os.environ["TELEGRAM_BOT_TOKEN"]
-DATABASE_URL = os.environ["DATABASE_URL"]
+
+def _get_required_env(name: str) -> str:
+    val = os.environ.get(name, "").strip()
+    if not val:
+        raise RuntimeError(f"{name} environment variable is required.")
+    return val
+
+
+BOT_TOKEN = _get_required_env("TELEGRAM_BOT_TOKEN")
+DATABASE_URL = _get_required_env("DATABASE_URL")
 PORT = int(os.environ.get("PORT", "10000"))
 
-UPI_GATEWAY_CHECKOUT_URL = os.environ.get("UPI_GATEWAY_CHECKOUT_URL", "https://example.com/upi")
+UPI_GATEWAY_CHECKOUT_URL = os.environ.get("UPI_GATEWAY_CHECKOUT_URL", "https://example.com/upi").strip()
 ADMIN_SUPPORT_CHAT_ID = os.environ.get("ADMIN_SUPPORT_CHAT_ID", "").strip()
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
@@ -105,7 +112,7 @@ LANG, DOB, LOCATION, RASI, EDIT_VALUE, FEEDBACK_TEXT = range(6)
 DIVIDER_LINE = "━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
 
 CARD_HEADERS = {
-    "en": f"<b>ॐ AURA | Daily Morning Grace &amp; Divine Blessings ॐ</b>\n{DIVIDER_LINE}",
+    "en": f"<b>ॐ AURA | Daily Morning Grace & Divine Blessings ॐ</b>\n{DIVIDER_LINE}",
     "ta": f"<b>ॐ AURA | காலை அருளும் தெய்வீக ஆசீர்வாதங்களும் ॐ</b>\n{DIVIDER_LINE}",
     "hi": f"<b>ॐ AURA | प्रातः की कृपा और दिव्य आशीर्वाद ॐ</b>\n{DIVIDER_LINE}",
     "te": f"<b>ॐ AURA | ఉదయ కృప మరియు దివ్య ఆశీర్వాదాలు ॐ</b>\n{DIVIDER_LINE}",
@@ -212,7 +219,7 @@ CURATED_LOCALITY_TRANSLATIONS: dict[str, dict[str, str]] = {
         "ta": "கொல்கத்தா",
         "hi": "कोलकाता",
         "te": "కోల్‌కతా",
-        "kn": "ಕೋಲ್ಕತ್ತಾ",
+        "kn": "ಕೊಲ್ಕತ್ತಾ",
         "ml": "കൊൽക്കത്ത",
     },
     "pune": {
@@ -295,6 +302,110 @@ CURATED_LOCALITY_TRANSLATIONS: dict[str, dict[str, str]] = {
         "kn": "ತಿರುನಲ್ವೇಲಿ",
         "ml": "തിരുനെൽവേലി",
     },
+    "avadi": {
+        "en": "Avadi",
+        "ta": "ஆவடி",
+        "hi": "आवडी",
+        "te": "ఆవడి",
+        "kn": "ಆವಡಿ",
+        "ml": "ആവഡി",
+    },
+    "ambattur": {
+        "en": "Ambattur",
+        "ta": "அம்பத்தூர்",
+        "hi": "अंबत्तूर",
+        "te": "అంబత్తూరు",
+        "kn": "ಅಂಬತ್ತೂರು",
+        "ml": "അമ്പത്തൂർ",
+    },
+    "tambaram": {
+        "en": "Tambaram",
+        "ta": "தாம்பரம்",
+        "hi": "तांबरम",
+        "te": "తాంబరం",
+        "kn": "ತಾಂಬರಂ",
+        "ml": "താംബരം",
+    },
+    "velachery": {
+        "en": "Velachery",
+        "ta": "வேளச்சேரி",
+        "hi": "वेलाचेरी",
+        "te": "వేళచ్చేరి",
+        "kn": "ವೇಲಚೇರಿ",
+        "ml": "വേളച്ചേരി",
+    },
+    "anna nagar": {
+        "en": "Anna Nagar",
+        "ta": "அண்ணா நகர்",
+        "hi": "अन्ना नगर",
+        "te": "అన్నా నగర్",
+        "kn": "ಅಣ್ಣಾ ನಗರ",
+        "ml": "അണ്ണാ നഗർ",
+    },
+    "t nagar": {
+        "en": "T. Nagar",
+        "ta": "தி. நகர்",
+        "hi": "टी. नगर",
+        "te": "టి. నగర్",
+        "kn": "ಟಿ. ನಗರ",
+        "ml": "ടി. നഗർ",
+    },
+    "t. nagar": {
+        "en": "T. Nagar",
+        "ta": "தி. நகர்",
+        "hi": "टी. नगर",
+        "te": "టి. నగర్",
+        "kn": "ಟಿ. ನಗರ",
+        "ml": "ടി. നഗർ",
+    },
+    "mylapore": {
+        "en": "Mylapore",
+        "ta": "மயிலாப்பூர்",
+        "hi": "मायलापुर",
+        "te": "మైలాపూర్",
+        "kn": "ಮೈಲಾಪುರ",
+        "ml": "മൈലാപ്പൂർ",
+    },
+    "porur": {
+        "en": "Porur",
+        "ta": "போரூர்",
+        "hi": "पोरूर",
+        "te": "పోరూర్",
+        "kn": "ಪೊರೂರ್",
+        "ml": "പോരൂർ",
+    },
+    "chromepet": {
+        "en": "Chromepet",
+        "ta": "குரோம்பேட்டை",
+        "hi": "क्रोमपेट",
+        "te": "క్రోంపేట",
+        "kn": "ಕ್ರೋಂಪೇಟೆ",
+        "ml": "ക്രോംപേട്ട്",
+    },
+    "guindy": {
+        "en": "Guindy",
+        "ta": "கிண்டி",
+        "hi": "गिंडी",
+        "te": "గిండి",
+        "kn": "ಗಿಂಡಿ",
+        "ml": "ഗിണ്ടി",
+    },
+    "jones rd": {
+        "en": "Jones Rd",
+        "ta": "ஜோன்ஸ் சாலை",
+        "hi": "जोन्स रोड",
+        "te": "జోన్స్ రోడ్",
+        "kn": "ಜೋನ್ಸ್ ರೋಡ್",
+        "ml": "ജോൺസ് റോഡ്",
+    },
+    "jones road": {
+        "en": "Jones Road",
+        "ta": "ஜோன்ஸ் சாலை",
+        "hi": "जोन्स रोड",
+        "te": "జోన్స్ రోడ్",
+        "kn": "ಜೋನ್ಸ್ ರೋಡ್",
+        "ml": "ജോൺസ് റോഡ്",
+    },
     "adyar": {
         "en": "Adyar",
         "ta": "அடையாறு",
@@ -327,6 +438,46 @@ CURATED_LOCALITY_TRANSLATIONS: dict[str, dict[str, str]] = {
         "kn": "ಇಂದಿರಾನಗರ",
         "ml": "ഇന്ദിരാനഗർ",
     },
+}
+
+CITY_BULLION_REGION_MAP: dict[str, str] = {
+    "chennai": "TAMIL_NADU",
+    "madras": "TAMIL_NADU",
+    "coimbatore": "TAMIL_NADU",
+    "madurai": "TAMIL_NADU",
+    "trichy": "TAMIL_NADU",
+    "tiruchirappalli": "TAMIL_NADU",
+    "salem": "TAMIL_NADU",
+    "tirunelveli": "TAMIL_NADU",
+    "avadi": "TAMIL_NADU",
+    "ambattur": "TAMIL_NADU",
+    "tambaram": "TAMIL_NADU",
+    "velachery": "TAMIL_NADU",
+    "anna nagar": "TAMIL_NADU",
+    "t nagar": "TAMIL_NADU",
+    "t. nagar": "TAMIL_NADU",
+    "mylapore": "TAMIL_NADU",
+    "porur": "TAMIL_NADU",
+    "chromepet": "TAMIL_NADU",
+    "guindy": "TAMIL_NADU",
+    "jones rd": "TAMIL_NADU",
+    "jones road": "TAMIL_NADU",
+    "adyar": "TAMIL_NADU",
+    "mumbai": "MAHARASHTRA",
+    "bombay": "MAHARASHTRA",
+    "pune": "MAHARASHTRA",
+    "bandra": "MAHARASHTRA",
+    "delhi": "DELHI",
+    "new delhi": "DELHI",
+    "connaught place": "DELHI",
+    "bengaluru": "KARNATAKA",
+    "bangalore": "KARNATAKA",
+    "indiranagar": "KARNATAKA",
+    "hyderabad": "TELANGANA",
+    "kolkata": "WEST_BENGAL",
+    "ahmedabad": "GUJARAT",
+    "kochi": "KERALA",
+    "cochin": "KERALA",
 }
 
 WOW_LABELS = {
@@ -389,9 +540,68 @@ RASI_SYMBOLS = {
     "meenam": ("🐟", "♓"),
 }
 
+BUILT_IN_DEITY_7DAY: dict[str, dict[str, str]] = {
+    "mon": {
+        "en": "🪔 <b>Monday: 🔱 Lord Shiva Blessing 🔱</b>\n<i>🙏 Om Namah Shivaya 🙏</i> May Lord Chandrashekhara bless your mind with stillness, clarity, and inner strength today.",
+        "ta": "🪔 <b>திங்கள்: 🔱 சிவபெருமான் அருள் 🔱</b>\n<i>🙏 ஓம் நம சிவாய 🙏</i> சந்திரசேகரப் பெருமான் இன்று உங்கள் மனதில் அமைதியும் தெளிவும் ஆற்றலும் பெருக அருளட்டும்.",
+        "hi": "🪔 <b>सोमवार: 🔱 भगवान शिव आशीर्वाद 🔱</b>\n<i>🙏 ॐ नमः शिवाय 🙏</i> भगवान चंद्रशेखर आज आपके मन को शांति, स्पष्टता और आंतरिक शक्ति प्रदान करें।",
+        "te": "🪔 <b>సోమవారం: 🔱 పరమశివుని ఆశీస్సులు 🔱</b>\n<i>🙏 ఓం నమః శివాయ 🙏</i> చంద్రశేఖర స్వామి నేడు మీ మనస్సుకు ప్రశాంతత, స్పష్టత మరియు ఆత్మబలం ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಸೋಮವಾರ: 🔱 ಶಿವನ ಆಶೀರ್ವಾದ 🔱</b>\n<i>🙏 ಓಂ ನಮಃ ಶಿವಾಯ 🙏</i> ಭಗವಾನ್ ಚಂದ್ರಶೇಖರ ಇಂದು ನಿಮ್ಮ ಮನಸ್ಸಿಗೆ ಶಾಂತಿ, ಸ್ಪಷ್ಟತೆ ಮತ್ತು ಆತ್ಮಬಲ ನೀಡಲಿ.",
+        "ml": "🪔 <b>തിങ്കൾ: 🔱 പരമശിവന്റെ അനുഗ്രഹം 🔱</b>\n<i>🙏 ഓം നമഃ ശിവായ 🙏</i> ഭഗവാൻ ചന്ദ്രശേഖരൻ ഇന്ന് നിങ്ങളുടെ മനസ്സിന് സമാധാനവും വ്യക്തതയും ശക്തിയും നൽകട്ടെ.",
+    },
+    "tue": {
+        "en": "🪔 <b>Tuesday: 🦚 Lord Murugan Blessing 🦚 \❗️/ Hanuman Blessing \❗️/</b>\n<i>🙏 Om Saravanabhava 🙏 || 🙏 Om Hanumate Namaha 🙏</i> May courage, protection, and decisive energy remove every obstacle in your path.",
+        "ta": "🪔 <b>செவ்வாய்: 🦚 முருகப்பெருமான் அருள் 🦚 \❗️/ அனுமன் அருள் \❗️/</b>\n<i>🙏 ஓம் சரவணபவ 🙏 || 🙏 ஓம் ஹனுமதே நமஹ 🙏</i> துணிச்சலும் பாதுகாப்பும் வெற்றியும் உங்கள் பாதையில் உள்ள அனைத்து தடைகளையும் நீக்கட்டும்.",
+        "hi": "🪔 <b>मंगलवार: 🦚 भगवान मुरुगन आशीर्वाद 🦚 \❗️/ हनुमान आशीर्वाद \❗️/</b>\n<i>🙏 ॐ शरवणभव 🙏 || 🙏 ॐ हनुमते नमः 🙏</i> साहस, सुरक्षा और निर्णायक ऊर्जा आपके मार्ग की हर बाधा को दूर करे।",
+        "te": "🪔 <b>మంగళవారం: 🦚 సుబ్రహ్మణ్య స్వామి ఆశీస్సులు 🦚 \❗️/ హనుమాన్ ఆశీస్సులు \❗️/</b>\n<i>🙏 ఓం శరవణభవ 🙏 || 🙏 ఓం హనుమతే నమః 🙏</i> ధైర్యం, రక్షణ మరియు నిర్ణయాత్మక శక్తి మీ మార్గంలోని ప్రతి అడ్డంకిని తొలగించాలి.",
+        "kn": "🪔 <b>ಮಂಗಳವಾರ: 🦚 ಸುಬ್ರಹ್ಮಣ್ಯ ಆಶೀರ್ವಾದ 🦚 \❗️/ ಹನುಮಾನ್ ಆಶೀರ್ವಾದ \❗️/</b>\n<i>🙏 ಓಂ ಶರವಣಭವ 🙏 || 🙏 ಓಂ ಹನುಮತೇ ನಮಃ 🙏</i> ಧೈರ್ಯ, ರಕ್ಷಣೆ ಮತ್ತು ದೃಢ ಶಕ್ತಿ ನಿಮ್ಮ ಹಾದಿಯ ಪ್ರತಿಯೊಂದು ಅಡೆತಡೆಯನ್ನು ನಿವಾರಿಸಲಿ.",
+        "ml": "🪔 <b>ചൊവ്വ: 🦚 സുബ്രഹ്മണ്യ സ്വാമി അനുഗ്രഹം 🦚 \❗️/ ഹനുമാൻ അനുഗ്രഹം \❗️/</b>\n<i>🙏 ഓം ശരവണഭവ 🙏 || 🙏 ഓം ഹനുമതേ നമഃ 🙏</i> ധൈര്യവും സംരക്ഷണവും നിശ്ചയദാർഢ്യവും നിങ്ങളുടെ പാതയിലെ എല്ലാ തടസ്സങ്ങളും നീക്കട്ടെ.",
+    },
+    "wed": {
+        "en": "🪔 <b>Wednesday: 🥟 Lord Vinayagar Blessing 🥟 🪈 Krishna Blessing 🪈</b>\n<i>🙏 Om Gam Ganapataye Namaha 🙏 || 🙏 Om Namo Bhagavate Vasudevaya 🙏</i> May wisdom, harmony, and prosperous progress guide every decision today.",
+        "ta": "🪔 <b>புதன்: 🥟 விநாயகப் பெருமான் அருள் 🥟 🪈 கிருஷ்ணர் அருள் 🪈</b>\n<i>🙏 ஓம் கம் கணபதயே நமஹ 🙏 || 🙏 ஓம் நமோ பகவதே வாசுதேவாய 🙏</i> விவேகமும் நல்லிணக்கமும் வளமான முன்னேற்றமும் இன்று உங்கள் ஒவ்வொரு முடிவையும் வழிநடத்தட்டும்.",
+        "hi": "🪔 <b>बुधवार: 🥟 भगवान विनायक आशीर्वाद 🥟 🪈 श्रीकृष्ण आशीर्वाद 🪈</b>\n<i>🙏 ॐ गं गणपतये नमः 🙏 || 🙏 ॐ नमो भगवते वासुदेवाय 🙏</i> विवेक, सामंजस्य और समृद्ध प्रगति आज आपके हर निर्णय का मार्गदर्शन करे।",
+        "te": "🪔 <b>బుధవారం: 🥟 వినాయక స్వామి ఆశీస్సులు 🥟 🪈 శ్రీకృష్ణుని ఆశీస్సులు 🪈</b>\n<i>🙏 ఓం గం గణపతయే నమః 🙏 || 🙏 ఓం నమో భగవతే వాసుదేవాయ 🙏</i> వివేకం, సామరస్యం మరియు శ్రేయస్సు నేడు మీ ప్రతి నిర్ణయాన్ని నడిపించాలి.",
+        "kn": "🪔 <b>ಬುಧವಾರ: 🥟 ವಿನಾಯಕ ಆಶೀರ್ವಾದ 🥟 🪈 ಶ್ರೀಕೃಷ್ಣ ಆಶೀರ್ವಾದ 🪈</b>\n<i>🙏 ಓಂ ಗಂ ಗಣಪತಯೇ ನಮಃ 🙏 || 🙏 ಓಂ ನಮೋ ಭಗವತೇ ವಾಸುದೇವಾಯ 🙏</i> ವಿವೇಕ, ಸಾಮರಸ್ಯ ಮತ್ತು ಸಮೃದ್ಧ ಪ್ರಗತಿ ಇಂದು ನಿಮ್ಮ ಪ್ರತಿಯೊಂದು ನಿರ್ಧಾರವನ್ನು ಮುನ್ನಡೆಸಲಿ.",
+        "ml": "🪔 <b>ബുധൻ: 🥟 വിനായക അനുഗ്രഹം 🥟 🪈 ശ്രീകൃഷ്ണ അനുഗ്രഹം 🪈</b>\n<i>🙏 ഓം ഗം ഗണപതയേ നമഃ 🙏 || 🙏 ഓം നമോ ഭഗവതേ വാസുദേവായ 🙏</i> വിവേകവും ഐക്യവും ഐശ്വര്യപൂർണ്ണമായ പുരോഗതിയും ഇന്ന് നിങ്ങളുടെ ഓരോ തീരുമാനത്തെയും നയിക്കട്ടെ.",
+    },
+    "thu": {
+        "en": "🪔 <b>Thursday: \❗️/ Lord Vishnu Blessing \❗️/ 📜 Sri Dakshinamurthy Blessing 📜</b>\n<i>🙏 Om Namo Narayanaya 🙏 || 🙏 Om Dakshinamurtaye Namaha 🙏</i> May divine grace illuminate your intellect and bring wise counsel into your day.",
+        "ta": "🪔 <b>வியாழன்: \❗️/ மகாவிஷ்ணு அருள் \❗️/ 📜 ஸ்ரீ தட்சிணாமூர்த்தி அருள் 📜</b>\n<i>🙏 ஓம் நமோ நாராயணாய 🙏 || 🙏 ஓம் தட்சிணாமூர்த்தயே நமஹ 🙏</i> தெய்வீக அருள் உங்கள் அறிவை ஒளிரச் செய்து இன்று நல்வழி காட்டட்டும்.",
+        "hi": "🪔 <b>गुरुवार: \❗️/ भगवान विष्णु आशीर्वाद \❗️/ 📜 श्री दक्षिणामूर्ति आशीर्वाद 📜</b>\n<i>🙏 ॐ नमो नारायणाय 🙏 || 🙏 ॐ दक्षिणामूर्तये नमः 🙏</i> दिव्य कृपा आपकी बुद्धि को प्रकाशित करे और आपके दिन में सद्बुद्धि लाए।",
+        "te": "🪔 <b>గురువారం: \❗️/ శ్రీ మహావిష్ణువు ఆశీస్సులు \❗️/ 📜 శ్రీ దక్షిణామూర్తి ఆశీస్సులు 📜</b>\n<i>🙏 ఓం నమో నారాయణాయ 🙏 || 🙏 ఓం దక్షిణామూర్తయే నమః 🙏</i> దైవ కృప మీ బుద్ధిని ప్రకాశింపజేసి నేడు సద్బుద్ధిని ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಗುರುವಾರ: \❗️/ ಶ್ರೀ ಮಹಾವಿಷ್ಣು ಆಶೀರ್ವಾದ \❗️/ 📜 ಶ್ರೀ ದಕ್ಷಿಣಾಮೂರ್ತಿ ಆಶೀರ್ವಾದ 📜</b>\n<i>🙏 ಓಂ ನಮೋ ನಾರಾಯಣಾಯ 🙏 || 🙏 ಓಂ ದಕ್ಷಿಣಾಮೂರ್ತಯೇ ನಮಃ 🙏</i> ದೈವ ಕೃಪೆ ನಿಮ್ಮ ಬುದ್ಧಿಯನ್ನು ಬೆಳಗಿಸಿ ಇಂದು ಸನ್ಮಾರ್ಗ ತೋರಲಿ.",
+        "ml": "🪔 <b>വ്യാഴം: \❗️/ മഹാവിഷ്ണു അനുഗ്രഹം \❗️/ 📜 ശ്രീ ദക്ഷിണാമൂർത്തി അനുഗ്രഹം 📜</b>\n<i>🙏 ഓം നമോ നാരായണായ 🙏 || 🙏 ഓം ദക്ഷിണാമൂർത്തയേ നമഃ 🙏</i> ദിവ്യാനുഗ്രഹം നിങ്ങളുടെ ബുദ്ധിയെ പ്രകാശിപ്പിക്കുകയും ഇന്ന് നല്ല ഉപദേശം നൽകുകയും ചെയ്യട്ടെ.",
+    },
+    "fri": {
+        "en": "🪔 <b>Friday: 🪷 Goddess Mahalakshmi Blessing 🪷 🔱 Parashakti Blessing 🔱</b>\n<i>🙏 Om Dum Durgayei Namaha 🙏 || 🙏 Om Shreem Mahalakshmyai Namaha 🙏</i> May abundance, grace, and family well-being fill your home today.",
+        "ta": "🪔 <b>வெள்ளி: 🪷 ஸ்ரீ மகாலட்சுமி அருள் 🪷 🔱 பராசக்தி அருள் 🔱</b>\n<i>🙏 ஓம் தும் துர்காயை நமஹ 🙏 || 🙏 ஓம் ஸ்ரீம் மகாலட்சுமியை நமஹ 🙏</i> ஐஸ்வர்யமும் அருளும் குடும்ப நலமும் இன்று உங்கள் இல்லத்தில் நிறையட்டும்.",
+        "hi": "🪔 <b>शुक्रवार: 🪷 देवी महालक्ष्मी आशीर्वाद 🪷 🔱 पराशक्ति आशीर्वाद 🔱</b>\n<i>🙏 ॐ दुं दुर्गायै नमः 🙏 || 🙏 ॐ श्रीं महालक्ष्म्यै नमः 🙏</i> समृद्धि, कृपा और पारिवारिक कल्याण आज आपके घर को आलोकित करें।",
+        "te": "🪔 <b>శుక్రవారం: 🪷 శ్రీ మహాలక్ష్మి ఆశీస్సులు 🪷 🔱 పరాశక్తి ఆశీస్సులు 🔱</b>\n<i>🙏 ఓం దుం దుర్గాయై నమః 🙏 || 🙏 ఓం శ్రీం మహాలక్ష్మ్యై నమః 🙏</i> ఐశ్వర్యం, అనుగ్రహం మరియు కుటుంబ శ్రేయస్సు నేడు మీ ఇంట నిండాలి.",
+        "kn": "🪔 <b>ಶುಕ್ರವಾರ: 🪷 ಶ್ರೀ ಮಹಾಲಕ್ಷ್ಮಿ ಆಶೀರ್ವಾದ 🪷 🔱 ಪರಾಶಕ್ತಿ ಆಶೀರ್ವಾದ 🔱</b>\n<i>🙏 ಓಂ ದುಂ ದುರ್ಗಾಯೈ ನಮಃ 🙏 || 🙏 ಓಂ ಶ್ರೀಂ ಮಹಾಲಕ್ಷ್ಮ್ಯೈ ನಮಃ 🙏</i> ಸಮೃದ್ಧಿ, ಅನುಗ್ರಹ ಮತ್ತು ಕುಟುಂಬದ ಯೋಗಕ್ಷೇಮ ಇಂದು ನಿಮ್ಮ ಮನೆಯನ್ನು ತುಂಬಲಿ.",
+        "ml": "🪔 <b>വെള്ളി: 🪷 ശ്രീ മഹാലക്ഷ്മി അനുഗ്രഹം 🪷 🔱 പരാശക്തി അനുഗ്രഹം 🔱</b>\n<i>🙏 ഓം ദും ദുർഗ്ഗായൈ നമഃ 🙏 || 🙏 ഓം ശ്രീം മഹാലക്ഷ്മ്യൈ നമഃ 🙏</i> ഐശ്വര്യവും അനുഗ്രഹവും കുടുംബക്ഷേമവും ഇന്ന് നിങ്ങളുടെ ഭവനത്തിൽ നിറയട്ടെ.",
+    },
+    "sat": {
+        "en": "🪔 <b>Saturday: \❗️/ Lord Venkateswara Blessing \❗️/</b>\n<i>🙏 Om Namo Venkatesaya 🙏</i> May Govinda's compassion steady your efforts and bless your perseverance with lasting peace.",
+        "ta": "🪔 <b>சனி: \❗️/ ஸ்ரீ வெங்கடேசப் பெருமாள் அருள் \❗️/</b>\n<i>🙏 ஓம் நமோ வெங்கடேசாய 🙏</i> கோவிந்தனின் கருணை உங்கள் முயற்சிகளை உறுதிப்படுத்தி நிலையான அமைதியைத் தரட்டும்.",
+        "hi": "🪔 <b>शनिवार: \❗️/ भगवान वेंकटेश्वर आशीर्वाद \❗️/</b>\n<i>🙏 ॐ नमो वेंकटेशाय 🙏</i> गोविंद की करुणा आपके प्रयासों को स्थिरता दे और आपके धैर्य को स्थायी शांति प्रदान करे।",
+        "te": "🪔 <b>శనివారం: \❗️/ శ్రీ వేంకటేశ్వర స్వామి ఆశీస్సులు \❗️/</b>\n<i>🙏 ఓం నమో వేంకటేశాయ 🙏</i> గోవిందుని కరుణ మీ ప్రయత్నాలకు స్థిరత్వాన్ని ఇచ్చి శాశ్వత శాంతిని ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಶನಿವಾರ: \❗️/ ಶ್ರೀ ವೆಂಕಟೇಶ್ವರ ಆಶೀರ್ವಾದ \❗️/</b>\n<i>🙏 ಓಂ ನಮೋ ವೆಂಕಟೇಶಾಯ 🙏</i> ಗೋವಿಂದನ ಕರುಣೆ ನಿಮ್ಮ ಪ್ರಯತ್ನಗಳನ್ನು ಸ್ಥಿರಗೊಳಿಸಿ ಶಾಶ್ವತ ಶಾಂತಿಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ശനി: \❗️/ ശ്രീ വെങ്കടേശ്വര അനുഗ്രഹം \❗️/</b>\n<i>🙏 ഓം നമോ വെങ്കടേശായ 🙏</i> ഗോവിന്ദന്റെ കരുണ നിങ്ങളുടെ പരിശ്രമങ്ങൾക്ക് സ്ഥിരതയും ശാശ്വത സമാധാനവും നൽകട്ടെ.",
+    },
+    "sun": {
+        "en": "🪔 <b>Sunday: ☀️ 🙏 Lord Surya Narayana Blessing 🙏 ☀️</b>\n<i>🙏 Om Suryaya Namaha 🙏</i> May the radiant grace of Surya Narayana bless you with vitality, good health, and clarity.",
+        "ta": "🪔 <b>ஞாயிறு: ☀️ 🙏 ஸ்ரீ சூரிய நாராயணர் அருள் 🙏 ☀️</b>\n<i>🙏 ஓம் சூர்யாய நமஹ 🙏</i> சூரிய நாராயணரின் ஒளிமயமான அருள் உங்களுக்கு ஆரோக்கியமும் புத்துணர்ச்சியும் தெளிவும் தரட்டும்.",
+        "hi": "🪔 <b>रविवार: ☀️ 🙏 भगवान सूर्यनारायण आशीर्वाद 🙏 ☀️</b>\n<i>🙏 ॐ सूर्याय नमः 🙏</i> भगवान सूर्यनारायण की तेजस्वी कृपा आपको स्फूर्ति, उत्तम स्वास्थ्य और स्पष्टता प्रदान करे।",
+        "te": "🪔 <b>ఆదివారం: ☀️ 🙏 శ్రీ సూర్యనారాయణ ఆశీస్సులు 🙏 ☀️</b>\n<i>🙏 ఓం సూర్యాయ నమః 🙏</i> సూర్యనారాయణుని తేజోమయ అనుగ్రహం మీకు ఉత్సాహం, ఆరోగ్యం మరియు స్పష్టతను ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಭಾನುವಾರ: ☀️ 🙏 ಶ್ರೀ ಸೂರ್ಯನಾರಾಯಣ ಆಶೀರ್ವಾದ 🙏 ☀️</b>\n<i>🙏 ಓಂ ಸೂರ್ಯಾಯ ನಮಃ 🙏</i> ಸೂರ್ಯನಾರಾಯಣನ ತೇಜಸ್ವಿ ಕೃಪೆ ನಿಮಗೆ ಚೈತನ್ಯ, ಉತ್ತಮ ಆರೋಗ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟತೆಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ഞായർ: ☀️ 🙏 ശ്രീ സൂര്യനാരായണ അനുഗ്രഹം 🙏 ☀️</b>\n<i>🙏 ഓം സൂര്യായ നമഃ 🙏</i> സൂര്യനാരായണന്റെ തേജസ്സാർന്ന അനുഗ്രഹം നിങ്ങൾക്ക് ഊർജ്ജവും ആരോഗ്യവും വ്യക്തതയും നൽകട്ടെ.",
+    },
+}
+
 LOCALIZED_CARD_DEFAULTS = {
     "en": {
-        "deity": "🪔 <b>Daily Blessing:</b> Om Namah Shivaya",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["en"],
         "wow": "✨ <b>WoW [Words of Wisdom]:</b> Stay steady and focused today.",
         "ausp": "⏰ <b>Auspicious Timing [Plan Your Decisions]:</b> Morning 06:00–07:30 AM",
         "gold": "🟡 <b>Gold Rate ⚪️ Silver Rate [As of {date}]:</b> Updating shortly",
@@ -399,7 +609,7 @@ LOCALIZED_CARD_DEFAULTS = {
         "quote": '🌟 <b>Quote:</b>\n"You have a right to perform your prescribed duty, but never to its fruits." — <i>Bhagavad Gita (2.47)</i>',
     },
     "ta": {
-        "deity": "🪔 <b>தினசரி ஆசீர்வாதம்:</b> ஓம் நம சிவாய",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["ta"],
         "wow": "✨ <b>WoW [ஞான மொழிகள்]:</b> இன்று அமைதியுடனும் தெளிவான கவனத்துடனும் செயல்படுங்கள்.",
         "ausp": "⏰ <b>நல்ல நேரம் [உங்கள் முடிவுகளைத் திட்டமிடுங்கள்]:</b> காலை 06:00–07:30 AM",
         "gold": "🟡 <b>தங்கம் விலை ⚪️ வெள்ளி விலை [{date} நிலவரப்படி]:</b> விரைவில் புதுப்பிக்கப்படும்",
@@ -407,7 +617,7 @@ LOCALIZED_CARD_DEFAULTS = {
         "quote": '🌟 <b>பொன்மொழி:</b>\n"கடமையைச் செய்வதற்கே உனக்கு அதிகாரம் உண்டு; அதன் பலன்களில் ஒருபோதும் இல்லை." — <i>பகவத் கீதை (2.47)</i>',
     },
     "hi": {
-        "deity": "🪔 <b>दैनिक आशीर्वाद:</b> ॐ नमः शिवाय",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["hi"],
         "wow": "✨ <b>WoW [ज्ञान की बातें]:</b> आज शांत मन और एकाग्रता के साथ आगे बढ़ें।",
         "ausp": "⏰ <b>शुभ समय [अपने निर्णयों की योजना बनाएं]:</b> प्रातः 06:00–07:30 AM",
         "gold": "🟡 <b>सोना भाव ⚪️ चांदी भाव [{date} तक]:</b> शीघ्र अपडेट हो रहा है",
@@ -415,7 +625,7 @@ LOCALIZED_CARD_DEFAULTS = {
         "quote": '🌟 <b>अनमोल वचन:</b>\n"कर्म करने में ही तुम्हारा अधिकार है, उसके फलों में कभी नहीं।" — <i>भगवद्गीता (2.47)</i>',
     },
     "te": {
-        "deity": "🪔 <b>రోజువారీ ఆశీర్వాదం:</b> ఓం నమః శివాయ",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["te"],
         "wow": "✨ <b>WoW [జ్ఞాన వాక్కులు]:</b> నేడు ప్రశాంతంగా మరియు స్పష్టమైన దృష్టితో ముందుకు సాగండి.",
         "ausp": "⏰ <b>శుభ సమయం [మీ నిర్ణయాలను ప్రణాళిక చేయండి]:</b> ఉదయం 06:00–07:30 AM",
         "gold": "🟡 <b>బంగారం ధర ⚪️ వెండి ధర [{date} నాటికి]:</b> త్వరలో నవీకరించబడుతుంది",
@@ -423,7 +633,7 @@ LOCALIZED_CARD_DEFAULTS = {
         "quote": '🌟 <b>సూక్తి:</b>\n"నీ విధిని నిర్వర్తించే హక్కు మాత్రమే నీకు ఉంది, ఫలితాలపై ఎన్నడూ లేదు." — <i>భగవద్గీత (2.47)</i>',
     },
     "kn": {
-        "deity": "🪔 <b>ದೈನಂದಿನ ಆಶೀರ್ವಾದ:</b> ಓಂ ನಮಃ ಶಿವಾಯ",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["kn"],
         "wow": "✨ <b>WoW [ಜ್ಞಾನದ ಮಾತುಗಳು]:</b> ಇಂದು ಶಾಂತವಾಗಿ ಮತ್ತು ಸ್ಪಷ್ಟ ಗಮನದಿಂದ ಮುನ್ನಡೆಯಿರಿ.",
         "ausp": "⏰ <b>ಶುಭ ಸಮಯ [ನಿಮ್ಮ ನಿರ್ಧಾರಗಳನ್ನು ಯೋಜಿಸಿ]:</b> ಬೆಳಿಗ್ಗೆ 06:00–07:30 AM",
         "gold": "🟡 <b>ಚಿನ್ನ ದರ ⚪️ ಬೆಳ್ಳಿ ದರ [{date} ರಂತೆ]:</b> ಶೀಘ್ರದಲ್ಲೇ ನವೀಕರಿಸಲಾಗುವುದು",
@@ -431,7 +641,7 @@ LOCALIZED_CARD_DEFAULTS = {
         "quote": '🌟 <b>ನುಡಿಮುತ್ತು:</b>\n"ನಿನ್ನ ಕರ್ತವ್ಯವನ್ನು ಮಾಡಲು ಮಾತ್ರ ನಿನಗೆ ಹಕ್ಕಿದೆ, ಅದರ ಫಲಗಳ ಮೇಲೆ ಎಂದಿಗೂ ಇಲ್ಲ." — <i>ಭಗವದ್ಗೀತೆ (2.47)</i>',
     },
     "ml": {
-        "deity": "🪔 <b>ദൈനംദിന അനുഗ്രഹം:</b> ഓം നമഃ ശിവായ",
+        "deity": BUILT_IN_DEITY_7DAY["mon"]["ml"],
         "wow": "✨ <b>WoW [ജ്ഞാനവാക്കുകൾ]:</b> ഇന്ന് ശാന്തമായും വ്യക്തമായ ശ്രദ്ധയോടെയും മുന്നോട്ട് പോകുക.",
         "ausp": "⏰ <b>ശുഭ സമയം [തീരുമാനങ്ങൾ ആസൂത്രണം ചെയ്യുക]:</b> രാവിലെ 06:00–07:30 AM",
         "gold": "🟡 <b>സ്വർണ്ണ നിരക്ക് ⚪️ വെള്ളി നിരക്ക് [{date} പ്രകാരം]:</b> ഉടൻ അപ്‌ഡേറ്റ് ചെയ്യുന്നതാണ്",
@@ -440,8 +650,6 @@ LOCALIZED_CARD_DEFAULTS = {
     },
 }
 
-# Regional words preserved per user research; English (en) uses standard English zodiac names;
-# regional values contain only the regional Rasi word (no parenthetical suffix).
 RASIS = [
     ("mesham", "Aries", {"en": "Aries", "ta": "மேஷம்", "hi": "मेष", "te": "మేషం", "kn": "ಮೇಷ", "ml": "മേടം"}),
     ("rishabam", "Taurus", {"en": "Taurus", "ta": "ரிஷபம்", "hi": "वृषभ", "te": "వృషభం", "kn": "ವೃಷಭ", "ml": "ഇടവം"}),
@@ -461,7 +669,7 @@ WELCOME_COPY = {
     "en": {
         "greeting": "Namaskaram, <b>{name}</b> 🙏",
         "schedule": "Every morning at <b>04:30 AM IST</b>, receive one calm and divine message to start your day with <b>Ashirvad:</b>",
-        "b1": "• 🪔 {blessing_with} 🛕 Temple &amp; Occasion Alerts",
+        "b1": "• 🪔 {blessing_with} 🛕 Temple & Occasion Alerts",
         "b2": "• ✨ {wow}",
         "b3": "• ⏰ Auspicious Timing [Plan Your Decisions]",
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
@@ -471,11 +679,11 @@ WELCOME_COPY = {
         "invalid_dob": "Please enter a valid Date of Birth in <code>DD-MM-YYYY</code> format (e.g., <code>15-08-1985</code>):",
         "underage_18": "⚠️ This service is only available for users aged 18 and above.",
         "step2": (
-            "<b>Step 2 of 3</b> — Enter your Locality &amp; City (or just your City):\n"
+            "<b>Step 2 of 3</b> — Enter your Locality & City (or just your City):\n"
             "<i>Example: <code>Bandra, Mumbai</code> or <code>Connaught Place, Delhi</code> or <code>Indiranagar, Bangalore</code> or <code>Adyar, Chennai</code> (<code>Mumbai</code> or <code>Delhi</code> or <code>Bangalore</code> or <code>Chennai</code>).\n"
-            "Why? Adding your locality gives sharper local weather &amp; rain updates.</i>"
+            "Why? Adding your locality gives sharper local weather & rain updates.</i>"
         ),
-        "invalid_loc": "Please enter your Locality &amp; City (e.g., <code>Bandra, Mumbai</code>, <code>Connaught Place, Delhi</code>, <code>Indiranagar, Bangalore</code>, or <code>Adyar, Chennai</code>):",
+        "invalid_loc": "Please enter your Locality & City (e.g., <code>Bandra, Mumbai</code>, <code>Connaught Place, Delhi</code>, <code>Indiranagar, Bangalore</code>, or <code>Adyar, Chennai</code>):",
         "step3": "<b>Step 3 of 3</b> — Select your Zodiac / Rasi:",
         "back_lang": "⬅️ Back to Language",
         "back_dob": "⬅️ Back to Date of Birth",
@@ -489,8 +697,8 @@ WELCOME_COPY = {
         "lbl_dob": "Date of Birth",
         "lbl_loc": "Locality / City",
         "lbl_rasi": "Zodiac / Rasi",
-        "lbl_gold_weather": "Gold &amp; Weather",
-        "lbl_gold_silver_toggle": "Gold &amp; Silver Rate",
+        "lbl_gold_weather": "Gold & Weather",
+        "lbl_gold_silver_toggle": "Gold & Silver Rate",
         "lbl_weather_toggle": "Weather",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 Send Today's Card Now",
@@ -517,12 +725,12 @@ WELCOME_COPY = {
         "btn_toggle_weather_off": "🌦 Weather: OFF ⛔",
         "status_on": "ON",
         "status_off": "OFF",
-        "profile_title": "👤 <b>Your Profile &amp; Preferences</b>",
+        "profile_title": "👤 <b>Your Profile & Preferences</b>",
         "other_title": "📣 <b>Other Services</b>",
-        "other_body": "• Daily Panchang, Rasi, Gold Rate / Silver Rate &amp; Local Weather telemetry.\n• Tap below to return to your daily card.",
+        "other_body": "• Daily Panchang, Rasi, Gold Rate / Silver Rate & Local Weather telemetry.\n• Tap below to return to your daily card.",
         "help_title": "💬 <b>Help & Feedback</b>",
         "help_prompt": "Type your feedback, question, or support request right here in chat and send it.",
-        "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged under Ticket <code>{ticket_id}</code>.",
+        "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged.\n\nTicket ID: <code>{ticket_id}</code>",
         "dpdpa_title": "🔒 <b>Privacy & Data (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
@@ -537,7 +745,7 @@ WELCOME_COPY = {
     "ta": {
         "greeting": "நமஸ்காரம், <b>{name}</b> 🙏",
         "schedule": "தினமும் காலை <b>04:30 AM IST</b> மணிக்கு, உங்கள் நாளை அமைதியுடனும் தெய்வீக அருளுடனும் தொடங்க <b>ஆசீர்வாதத்துடன்</b> ஒரு தெய்வீகச் செய்தி:",
-        "b1": "• 🪔 {blessing_with} 🛕 கோவில் &amp; விசேஷ அறிவிப்புகள்",
+        "b1": "• 🪔 {blessing_with} 🛕 கோவில் & விசேஷ அறிவிப்புகள்",
         "b2": "• ✨ {wow}",
         "b3": "• ⏰ நல்ல நேரம் [உங்கள் முடிவுகளைத் திட்டமிடுங்கள்]",
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
@@ -565,8 +773,8 @@ WELCOME_COPY = {
         "lbl_dob": "பிறந்த தேதி",
         "lbl_loc": "பகுதி / நகரம்",
         "lbl_rasi": "ராசி",
-        "lbl_gold_weather": "தங்கம் &amp; வானிலை",
-        "lbl_gold_silver_toggle": "தங்கம் &amp; வெள்ளி விலை",
+        "lbl_gold_weather": "தங்கம் & வானிலை",
+        "lbl_gold_silver_toggle": "தங்கம் & வெள்ளி விலை",
         "lbl_weather_toggle": "வானிலை",
         "lbl_time": "<b>தினசரி தகவல் பெரும் நேரம்:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 இன்றைய அட்டையை அனுப்புக",
@@ -593,12 +801,12 @@ WELCOME_COPY = {
         "btn_toggle_weather_off": "🌦 வானிலை: OFF ⛔",
         "status_on": "ON",
         "status_off": "OFF",
-        "profile_title": "👤 <b>உங்கள் சுயவிவரம் &amp; விருப்பங்கள்</b>",
+        "profile_title": "👤 <b>உங்கள் சுயவிவரம் & விருப்பங்கள்</b>",
         "other_title": "📣 <b>மற்ற சேவைகள்</b>",
-        "other_body": "• தினசரி பஞ்சாங்கம், ராசி, தங்கம் விலை / வெள்ளி விலை &amp; உள்ளூர் வானிலை விவரங்கள்.\n• அட்டைக்குத் திரும்ப கீழே உள்ள பொத்தானைத் தட்டவும்.",
+        "other_body": "• தினசரி பஞ்சாங்கம், ராசி, தங்கம் விலை / வெள்ளி விலை & உள்ளூர் வானிலை விவரங்கள்.\n• அட்டைக்குத் திரும்ப கீழே உள்ள பொத்தானைத் தட்டவும்.",
         "help_title": "💬 <b>உதவி & கருத்து</b>",
         "help_prompt": "உங்கள் கருத்து, கேள்வி அல்லது உதவி கோரிக்கையை இங்கே நேரடியாக தட்டச்சு செய்து அனுப்பவும்.",
-        "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு <code>{ticket_id}</code> என்ற டிக்கெட்டில் பதிவு செய்யப்பட்டுள்ளது.",
+        "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு பதிவு செய்யப்பட்டுள்ளது.\n\nடிக்கெட் எண்: <code>{ticket_id}</code>",
         "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>வயது தகுதி:</b> <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு (18+)</b> மட்டுமே.\n"
@@ -641,7 +849,7 @@ WELCOME_COPY = {
         "lbl_dob": "जन्म तिथि",
         "lbl_loc": "क्षेत्र / शहर",
         "lbl_rasi": "राशि",
-        "lbl_gold_weather": "सोना &amp; मौसम",
+        "lbl_gold_weather": "सोना & मौसम",
         "lbl_gold_silver_toggle": "सोना व चांदी भाव",
         "lbl_weather_toggle": "मौसम",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
@@ -674,7 +882,7 @@ WELCOME_COPY = {
         "other_body": "• दैनिक पंचांग, राशि, सोना भाव / चांदी भाव और स्थानीय मौसम जानकारी।",
         "help_title": "💬 <b>सहायता व प्रतिक्रिया</b>",
         "help_prompt": "अपनी प्रतिक्रिया, प्रश्न या सहायता अनुरोध यहीं चैट में टाइप करके भेजें।",
-        "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और टिकट <code>{ticket_id}</code> के तहत दर्ज कर लिया गया है।",
+        "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और दर्ज कर लिया गया है।\n\nटिकट आईडी: <code>{ticket_id}</code>",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>पात्रता:</b> केवल <b>18 वर्ष और उससे अधिक आयु (18+)</b> के लिए।\n"
@@ -689,7 +897,7 @@ WELCOME_COPY = {
     "te": {
         "greeting": "నమస్కారం, <b>{name}</b> 🙏",
         "schedule": "ప్రతిరోజూ ఉదయం <b>04:30 AM IST</b> గంటలకు, మీ రోజును ప్రశాంతంగా మరియు దైవికంగా ప్రారంభించడానికి <b>ఆశీర్వాదంతో</b> ఒక దివ్య సందేశం:",
-        "b1": "• 🪔 {blessing_with} 🛕 ఆలయ &amp; ప్రత్యేక విశేషాలు",
+        "b1": "• 🪔 {blessing_with} 🛕 ఆలయ & ప్రత్యేక విశేషాలు",
         "b2": "• ✨ {wow}",
         "b3": "• ⏰ శుభ సమయం [మీ నిర్ణయాలను ప్రణాళిక చేయండి]",
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
@@ -701,7 +909,7 @@ WELCOME_COPY = {
         "step2": (
             "<b>దశ 2 / 3</b> — మీ ప్రాంతం మరియు నగరాన్ని నమోదు చేయండి (లేదా నగరం మాత్రమే):\n"
             "<i>ఉదాహరణ: <code>బాంద్రా, ముంబై</code> లేదా <code>కన్నాట్ ప్లేస్, ఢిల్లీ</code> లేదా <code>ఇందిరానగర్, బెంగళూరు</code> లేదా <code>అడయార్, చెన్నై</code> (<code>ముంబై</code> లేదా <code>ఢిల్లీ</code> లేదా <code>బెంగళూరు</code> లేదా <code>చెన్నై</code>).\n"
-            "ఎందుకు? ప్రాంతం చేరిస్తే స్థానిక వాతావరణ &amp; వర్ష సమాచారం మరింత ఖచ్చితంగా ఉంటుంది.</i>"
+            "ఎందుకు? ప్రాంతం చేరిస్తే స్థానిక వాతావరణ & వర్ష సమాచారం మరింత ఖచ్చితంగా ఉంటుంది.</i>"
         ),
         "invalid_loc": "దయచేసి మీ ప్రాంతం మరియు నగరాన్ని నమోదు చేయండి (ఉదా: <code>బాంద్రా, ముంబై</code>, <code>కన్నాట్ ప్లేస్, ఢిల్లీ</code>, <code>ఇందిరానగర్, బెంగళూరు</code>, లేదా <code>అడయార్, చెన్నై</code>):",
         "step3": "<b>దశ 3 / 3</b> — మీ రాశిని ఎంచుకోండి:",
@@ -717,8 +925,8 @@ WELCOME_COPY = {
         "lbl_dob": "పుట్టిన తేదీ",
         "lbl_loc": "ప్రాంతం / నగరం",
         "lbl_rasi": "రాశి",
-        "lbl_gold_weather": "బంగారం &amp; వాతావరణం",
-        "lbl_gold_silver_toggle": "బంగారం &amp; వెండి ధర",
+        "lbl_gold_weather": "బంగారం & వాతావరణం",
+        "lbl_gold_silver_toggle": "బంగారం & వెండి ధర",
         "lbl_weather_toggle": "వాతావరణం",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 నేటి కార్డ్ ఇప్పుడే పంపండి",
@@ -745,12 +953,12 @@ WELCOME_COPY = {
         "btn_toggle_weather_off": "🌦 వాతావరణం: OFF ⛔",
         "status_on": "ON",
         "status_off": "OFF",
-        "profile_title": "👤 <b>మీ ప్రొఫైల్ &amp; ప్రాధాన్యతలు</b>",
+        "profile_title": "👤 <b>మీ ప్రొఫైల్ & ప్రాధాన్యతలు</b>",
         "other_title": "📣 <b>ఇతర సేవలు</b>",
-        "other_body": "• రోజువారీ పంచాంగం, రాశి, బంగారం ధర / వెండి ధర &amp; స్థానిక వాతావరణ సమాచారం.",
+        "other_body": "• రోజువారీ పంచాంగం, రాశి, బంగారం ధర / వెండి ధర & స్థానిక వాతావరణ సమాచారం.",
         "help_title": "💬 <b>సహాయం & అభిప్రాయం</b>",
         "help_prompt": "మీ అభిప్రాయం, ప్రశ్న లేదా సహాయ అభ్యర్థనను ఇక్కడే చాట్‌లో టైప్ చేసి పంపండి.",
-        "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు <code>{ticket_id}</code> టికెట్ కింద నమోదు చేయబడింది.",
+        "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు నమోదు చేయబడింది.\n\nటికెట్ ID: <code>{ticket_id}</code>",
         "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>అర్హత:</b> <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు (18+)</b> ఉన్నవారికి మాత్రమే.\n"
@@ -765,7 +973,7 @@ WELCOME_COPY = {
     "kn": {
         "greeting": "ನಮಸ್ಕಾರ, <b>{name}</b> 🙏",
         "schedule": "ಪ್ರತಿದಿನ ಬೆಳಿಗ್ಗೆ <b>04:30 AM IST</b> ಗಂಟೆಗೆ, ನಿಮ್ಮ ದಿನವನ್ನು ಶಾಂತವಾಗಿ ಮತ್ತು ದೈವಿಕವಾಗಿ ಆರಂಭಿಸಲು <b>ಆಶೀರ್ವಾದದೊಂದಿಗೆ</b> ಒಂದು ದಿವ್ಯ ಸಂದೇಶ:",
-        "b1": "• 🪔 {blessing_with} 🛕 ದೇವಾಲಯ &amp; ವಿಶೇಷ ಮಾಹಿತಿ",
+        "b1": "• 🪔 {blessing_with} 🛕 ದೇವಾಲಯ & ವಿಶೇಷ ಮಾಹಿತಿ",
         "b2": "• ✨ {wow}",
         "b3": "• ⏰ ಶುಭ ಸಮಯ [ನಿಮ್ಮ ನಿರ್ಧಾರಗಳನ್ನು ಯೋಜಿಸಿ]",
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
@@ -793,8 +1001,8 @@ WELCOME_COPY = {
         "lbl_dob": "ಜನ್ಮ ದಿನಾಂಕ",
         "lbl_loc": "ಪ್ರದೇಶ / ನಗರ",
         "lbl_rasi": "ರಾಶಿ",
-        "lbl_gold_weather": "ಚಿನ್ನ &amp; ಹವಾಮಾನ",
-        "lbl_gold_silver_toggle": "ಚಿನ್ನ &amp; ಬೆಳ್ಳಿ ದರ",
+        "lbl_gold_weather": "ಚಿನ್ನ & ಹವಾಮಾನ",
+        "lbl_gold_silver_toggle": "ಚಿನ್ನ & ಬೆಳ್ಳಿ ದರ",
         "lbl_weather_toggle": "ಹವಾಮಾನ",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 ಇಂದಿನ ಕಾರ್ಡ್ ಈಗ ಕಳುಹಿಸಿ",
@@ -824,9 +1032,9 @@ WELCOME_COPY = {
         "profile_title": "👤 <b>ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಆದ್ಯತೆಗಳು</b>",
         "other_title": "📣 <b>ಇತರೆ ಸೇವೆಗಳು</b>",
         "other_body": "• ದೈನಂದಿನ ಪಂಚಾಂಗ, ರಾಶಿ, ಚಿನ್ನ ದರ / ಬೆಳ್ಳಿ ದರ ಮತ್ತು ಸ್ಥಳೀಯ ಹವಾಮಾನ ಮಾಹಿತಿ.",
-        "help_title": "💬 <b>ಬೆಂಬಲ &amp; ಪ್ರತಿಕ್ರಿಯೆ</b>",
+        "help_title": "💬 <b>ಬೆಂಬಲ & ಪ್ರತಿಕ್ರಿಯೆ</b>",
         "help_prompt": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ, ಪ್ರಶ್ನೆ ಅಥವಾ ಸಹಾಯ ವಿನಂತಿಯನ್ನು ಇಲ್ಲಿಯೇ ಚಾಟ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಕಳುಹಿಸಿ.",
-        "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ಟಿಕೆಟ್ <code>{ticket_id}</code> ಅಡಿಯಲ್ಲಿ ದಾಖಲಿಸಲಾಗಿದೆ.",
+        "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ದಾಖಲಿಸಲಾಗಿದೆ.\n\nಟಿಕೆಟ್ ID: <code>{ticket_id}</code>",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>ಅರ್ಹತೆ:</b> <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ (18+)</b> ಮಾತ್ರ.\n"
@@ -841,7 +1049,7 @@ WELCOME_COPY = {
     "ml": {
         "greeting": "നമസ്കാരം, <b>{name}</b> 🙏",
         "schedule": "എല്ലാ ദിവസവും രാവിലെ <b>04:30 AM IST</b>-ന്, നിങ്ങളുടെ ദിവസം ശാന്തമായും ദൈവികമായും ആരംഭിക്കാൻ <b>ആശീർവാദത്തോടെ</b> ഒരു ദിവ്യ സന്ദേശം:",
-        "b1": "• 🪔 {blessing_with} 🛕 ക്ഷേത്ര &amp; വിശേഷ അറിയിപ്പുകൾ",
+        "b1": "• 🪔 {blessing_with} 🛕 ക്ഷേത്ര & വിശേഷ അറിയിപ്പുകൾ",
         "b2": "• ✨ {wow}",
         "b3": "• ⏰ ശുഭ സമയം [തീരുമാനങ്ങൾ ആസൂത്രണം ചെയ്യുക]",
         "b4": "• 🟡 {gold_rate} ⚪️ {silver_rate}",
@@ -869,8 +1077,8 @@ WELCOME_COPY = {
         "lbl_dob": "ജനനത്തീയതി",
         "lbl_loc": "പ്രദേശം / നഗരം",
         "lbl_rasi": "രാശി",
-        "lbl_gold_weather": "സ്വർണ്ണം &amp; കാലാവസ്ഥ",
-        "lbl_gold_silver_toggle": "സ്വർണ്ണ &amp; വെള്ളി നിരക്ക്",
+        "lbl_gold_weather": "സ്വർണ്ണം & കാലാവസ്ഥ",
+        "lbl_gold_silver_toggle": "സ്വർണ്ണ & വെള്ളി നിരക്ക്",
         "lbl_weather_toggle": "കാലാവസ്ഥ",
         "lbl_time": "<b>Daily Delivery:</b> <b>04:30 AM IST</b>",
         "btn_sample": "📨 ഇന്നത്തെ കാർഡ് ഇപ്പോൾ അയയ്ക്കുക",
@@ -899,18 +1107,18 @@ WELCOME_COPY = {
         "status_off": "OFF",
         "profile_title": "👤 <b>നിങ്ങളുടെ പ്രൊഫൈലും മുൻഗണനകളും</b>",
         "other_title": "📣 <b>മറ്റ് സേവനങ്ങൾ</b>",
-        "other_body": "• ദൈനംദിന പഞ്ചാംഗം, രാശി, സ്വർണ്ണ നിരക്ക് / വെള്ളി നിരക്ക് &amp; പ്രാദേശിക കാലാവസ്ഥ വിവരങ്ങൾ.",
+        "other_body": "• ദൈനംദിന പഞ്ചാംഗം, രാശി, സ്വർണ്ണ നിരക്ക് / വെള്ളി നിരക്ക് & പ്രാദേശിക കാലാവസ്ഥ വിവരങ്ങൾ.",
         "help_title": "💬 <b>സഹായവും പ്രതികരണവും</b>",
         "help_prompt": "നിങ്ങളുടെ അഭിപ്രായം, ചോദ്യം അല്ലെങ്കിൽ സഹായ അഭ്യർത്ഥന ഇവിടെത്തന്നെ ചാറ്റിൽ ടൈപ്പ് ചെയ്ത് അയയ്ക്കുക.",
-        "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും <code>{ticket_id}</code> ടിക്കറ്റിൽ രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.",
-        "dpdpa_title": "🔒 <b>സ്വകാര്യത &amp; ഡാറ്റ (DPDPA 2023)</b>",
+        "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.\n\nടിക്കറ്റ് ID: <code>{ticket_id}</code>",
+        "dpdpa_title": "🔒 <b>സ്വകാര്യത & ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>യോഗ്യത:</b> <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക് (18+)</b> മാത്രം.\n"
             "• <b>സൂക്ഷിക്കുന്ന വിവരങ്ങൾ:</b> പേര്, ഭാഷ, ജനനത്തീയതി (18+ സ്ഥിരീകരിച്ചത്), പ്രദേശം/നഗരം, രാശി, സ്വർണ്ണം/കാലാവസ്ഥ മുൻഗണനകൾ, നിങ്ങളുടെ സഹായ സന്ദേശങ്ങൾ.\n"
             "• <b>ഉദ്ദേശ്യം:</b> രാവിലെ 04:30 AM IST AURA കാർഡ് വ്യക്തിഗതമാക്കുന്നതിനും സഹായത്തിനും.\n"
             "• <b>നിങ്ങളുടെ അവകാശങ്ങൾ:</b> പ്രൊഫൈലിൽ മാറ്റാം അല്ലെങ്കിൽ <b>എന്റെ ഡാറ്റ നീക്കം ചെയ്യുക</b> / /delete_data വഴി പൂർണ്ണമായി നീക്കം ചെയ്യാം."
         ),
-        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫൈൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാശ്വതമായി നീക്കം ചെയ്യപ്പെടും.",
+        "confirm_delete_body": "⚠️ <b>ഡാറ്റ നീക്കം സ്ഥിരീകരണം (DPDPA 2023):</b>\nനിങ്ങളുടെ പ്രൊഫൈൽ, മുൻഗണനകൾ, രേഖകൾ എന്നിവ ശാಶ್ವതമായി നീക്കം ചെയ്യപ്പെടും.",
         "erased_msg": "🗑️ DPDPA 2023 പ്രകാരം നിങ്ങളുടെ ഡാറ്റ പൂർണ്ണമായി നീക്കം ചെയ്തു. വീണ്ടും തുടങ്ങാൻ /start അമർത്തുക.",
         "saved_msg": "✅ അപ്ഡേറ്റ് ചെയ്തു: <b>{val}</b>",
     },
@@ -928,6 +1136,12 @@ CHAT_CARD_META: dict[int, dict[int, dict]] = {}
 
 # Locality translation cache in memory: (raw_locality, target_lang) -> localized_locality
 LOCALITY_TRANSLATION_CACHE: dict[tuple[str, str], str] = {}
+
+# Ticket & reply draft/audit stores (backed by Postgres tables support_tickets,
+# support_ticket_replies, and admin_support_drafts with in-memory fallback)
+SUPPORT_TICKET_STORE: dict[str, dict] = {}
+PENDING_ADMIN_REPLIES: dict[str, dict] = {}
+ADMIN_AWAITING_REPLY_CONTEXT: dict[int, dict] = {}
 
 EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
     ("first_name", "TEXT"),
@@ -949,13 +1163,41 @@ EXPECTED_SUBSCRIBER_DDL_COLUMNS = [
 EXPECTED_SUPPORT_TICKET_DDL_COLUMNS = [
     ("ticket_id", "VARCHAR(32)"),
     ("telegram_id", "BIGINT"),
+    ("username", "TEXT"),
     ("preferred_language", "VARCHAR(16) DEFAULT 'en'"),
     ("category", "VARCHAR(64) DEFAULT 'help_feedback'"),
     ("message_text", "TEXT"),
+    ("original_message", "TEXT"),
+    ("english_translation", "TEXT"),
     ("status", "VARCHAR(24) DEFAULT 'open'"),
     ("email_dispatched", "BOOLEAN DEFAULT FALSE"),
     ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
     ("closed_at", "TIMESTAMPTZ"),
+]
+
+EXPECTED_SUPPORT_REPLY_DDL_COLUMNS = [
+    ("ticket_id", "VARCHAR(32)"),
+    ("telegram_id", "BIGINT"),
+    ("admin_chat_id", "BIGINT"),
+    ("delivery_mode", "VARCHAR(24) DEFAULT 'bilingual'"),
+    ("english_reply", "TEXT"),
+    ("localized_reply", "TEXT"),
+    ("target_language", "VARCHAR(16) DEFAULT 'en'"),
+    ("sent_successfully", "BOOLEAN DEFAULT TRUE"),
+    ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
+]
+
+EXPECTED_ADMIN_DRAFT_DDL_COLUMNS = [
+    ("token", "VARCHAR(64)"),
+    ("ticket_id", "VARCHAR(32)"),
+    ("telegram_id", "BIGINT"),
+    ("admin_chat_id", "BIGINT"),
+    ("user_lang", "VARCHAR(16) DEFAULT 'en'"),
+    ("english_reply", "TEXT"),
+    ("localized_reply", "TEXT"),
+    ("status", "VARCHAR(24) DEFAULT 'pending'"),
+    ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
+    ("expires_at", "TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '24 hours')"),
 ]
 
 
@@ -1021,15 +1263,33 @@ def get_rasi_button_label(rasi_code: Optional[str], lang: str = "en") -> str:
 def get_rasi_symbol_header(rasi_code: Optional[str], lang: str = "en") -> str:
     code = (rasi_code or "mesham").lower()
     name_label = get_rasi_display(code, lang)
-    emblem, glyph = RASI_SYMBOLS.get(code, ("✨", ""))
-    symbols = "/".join(part for part in (emblem, glyph) if part)
-    return f"{symbols} {name_label}".strip() if symbols else name_label
+    emblem, glyph = RASI_SYMBOLS.get(code, ("✨", "🔮"))
+    return f"{emblem}/{glyph} {name_label}".strip()
 
 
 def normalize_city_key(raw_city: Optional[str]) -> str:
     city_part = raw_city.split(",")[-1].strip().lower() if raw_city else "chennai"
     cleaned = re.sub(r"[^a-z0-9]+", "_", city_part).strip("_")
     return cleaned or "chennai"
+
+
+def normalize_locality_key(raw_loc: Optional[str]) -> str:
+    s = re.sub(r"\s+", " ", (raw_loc or "chennai").strip().lower())
+    cleaned = re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+    return cleaned or "chennai"
+
+
+def resolve_bullion_region(raw_loc: Optional[str]) -> str:
+    if not raw_loc:
+        return "TAMIL_NADU"
+    parts = [re.sub(r"\s+", " ", p.strip().lower()) for p in raw_loc.split(",") if p.strip()]
+    for part in reversed(parts):
+        if part in CITY_BULLION_REGION_MAP:
+            return CITY_BULLION_REGION_MAP[part]
+    full_norm = re.sub(r"\s+", " ", raw_loc.strip().lower())
+    if full_norm in CITY_BULLION_REGION_MAP:
+        return CITY_BULLION_REGION_MAP[full_norm]
+    return "INDIA"
 
 
 def _parse_bool_flag(val, default: bool = True) -> bool:
@@ -1084,6 +1344,113 @@ def generate_ticket_id(now_ist: Optional[datetime] = None) -> str:
     dt = now_ist or datetime.now(IST)
     suffix = random.randint(1000, 9999)
     return f"TKT-{dt.strftime('%Y%m%d')}-{suffix:04d}"
+
+
+def _is_meaningful_translation(source_text: str, candidate: Optional[str], target_lang: str) -> bool:
+    if not candidate:
+        return False
+    cand = candidate.strip()
+    src = (source_text or "").strip()
+    if not cand or cand.lower() == src.lower():
+        return False
+    if target_lang != "en" and cand.isascii() and src.isascii():
+        return False
+    return True
+
+
+def _phonetic_transliterate_to_script(text: str, target_lang: str) -> str:
+    """Deterministic phonetic syllable fallback into target Indian script when translation echoes Latin."""
+    if target_lang == "en" or not text.strip():
+        return text
+
+    syllables = [
+        ("shree", {"ta": "ஸ்ரீ", "hi": "श्री", "te": "శ్రీ", "kn": "ಶ್ರೀ", "ml": "ശ്രീ"}),
+        ("sri", {"ta": "ஸ்ரீ", "hi": "श्री", "te": "శ్రీ", "kn": "ಶ್ರೀ", "ml": "ശ്രീ"}),
+        ("nagar", {"ta": "நகர்", "hi": "नगर", "te": "నగర్", "kn": "ನಗರ", "ml": "നഗർ"}),
+        ("road", {"ta": "சாலை", "hi": "रोड", "te": "రోడ్", "kn": "ರೋಡ್", "ml": "റോഡ്"}),
+        ("rd", {"ta": "சாலை", "hi": "रोड", "te": "రోడ్", "kn": "ರೋಡ್", "ml": "റോഡ്"}),
+        ("puram", {"ta": "புரம்", "hi": "पुरम", "te": "పురం", "kn": "ಪುರಂ", "ml": "പുരം"}),
+        ("pettai", {"ta": "பேட்டை", "hi": "पेट", "te": "పేట", "kn": "ಪೇಟೆ", "ml": "പേട്ട"}),
+        ("wadi", {"ta": "வாடி", "hi": "वाड़ी", "te": "వాడి", "kn": "ವಾಡಿ", "ml": "വാടി"}),
+        ("kuppam", {"ta": "குப்பம்", "hi": "कुप्पम", "te": "కుప్పం", "kn": "ಕುಪ್ಪಂ", "ml": "കുപ്പം"}),
+        ("avadi", {"ta": "ஆவடி", "hi": "आवडी", "te": "ఆవడి", "kn": "ಆವಡಿ", "ml": "ആവഡി"}),
+        ("jones", {"ta": "ஜோன்ஸ்", "hi": "जोन्स", "te": "జోన్స్", "kn": "ಜೋನ್ಸ್", "ml": "ജോൺസ്"}),
+    ]
+
+    lowered = re.sub(r"[^a-z0-9\s]+", " ", text.lower()).strip()
+    words = [w for w in lowered.split() if w]
+    if not words:
+        return text
+
+    out_words: list[str] = []
+    for w in words:
+        matched_word = None
+        for token, script_map in syllables:
+            if w == token and target_lang in script_map:
+                matched_word = script_map[target_lang]
+                break
+        if matched_word:
+            out_words.append(matched_word)
+            continue
+
+        # Syllable chunker for general Latin locality/street names
+        chunks = re.findall(r"(?:sh|ch|th|dh|kh|gh|ph|bh|[bcdfghjklmnpqrstvwxyz])+[aeiou]*|[aeiou]+", w)
+        if not chunks:
+            out_words.append(w)
+            continue
+        built = []
+        for ch in chunks:
+            sub_hit = None
+            for token, script_map in syllables:
+                if ch == token and target_lang in script_map:
+                    sub_hit = script_map[target_lang]
+                    break
+            if sub_hit:
+                built.append(sub_hit)
+            else:
+                # Map phonetic chunks to closest target script character
+                first_c = ch[0]
+                char_fallback = {
+                    "ta": {
+                        "a": "அ", "e": "எ", "i": "இ", "o": "ஒ", "u": "உ",
+                        "k": "க", "g": "க", "c": "ச", "s": "ச", "t": "த",
+                        "d": "த", "n": "ந", "p": "ப", "b": "ப", "m": "ம",
+                        "y": "ய", "r": "ர", "l": "ல", "v": "வ", "w": "வ",
+                        "j": "ஜ", "h": "ஹ",
+                    },
+                    "hi": {
+                        "a": "अ", "e": "ए", "i": "इ", "o": "ओ", "u": "उ",
+                        "k": "क", "g": "ग", "c": "च", "s": "स", "t": "त",
+                        "d": "द", "n": "न", "p": "प", "b": "ब", "m": "म",
+                        "y": "य", "r": "र", "l": "ल", "v": "व", "w": "व",
+                        "j": "ज", "h": "ह",
+                    },
+                    "te": {
+                        "a": "అ", "e": "ఎ", "i": "ఇ", "o": "ఒ", "u": "ఉ",
+                        "k": "క", "g": "గ", "c": "చ", "s": "స", "t": "త",
+                        "d": "ద", "n": "న", "p": "ప", "b": "బ", "m": "మ",
+                        "y": "య", "r": "ర", "l": "ల", "v": "వ", "w": "వ",
+                        "j": "జ", "h": "హ",
+                    },
+                    "kn": {
+                        "a": "ಅ", "e": "ಎ", "i": "ಇ", "o": "ಒ", "u": "ಉ",
+                        "k": "ಕ", "g": "ಗ", "c": "ಚ", "s": "ಸ", "t": "ತ",
+                        "d": "ದ", "n": "ನ", "p": "ಪ", "b": "ಬ", "m": "ಮ",
+                        "y": "ಯ", "r": "ರ", "l": "ಲ", "v": "ವ", "w": "ವ",
+                        "j": "ಜ", "h": "ಹ",
+                    },
+                    "ml": {
+                        "a": "അ", "e": "എ", "i": "ഇ", "o": "ഒ", "u": "ഉ",
+                        "k": "ക", "g": "ഗ", "c": "ച", "s": "സ", "t": "ത",
+                        "d": "ദ", "n": "ന", "p": "പ", "b": "ബ", "m": "മ",
+                        "y": "യ", "r": "ര", "l": "ല", "v": "വ", "w": "വ",
+                        "j": "ജ", "h": "ഹ",
+                    },
+                }.get(target_lang, {})
+                built.append(char_fallback.get(first_c, ch))
+        out_words.append("".join(built))
+
+    return " ".join(out_words).strip() or text
 
 
 def _split_text_chunks(text: str, max_len: int = 350) -> list[str]:
@@ -1144,7 +1511,12 @@ async def _single_endpoint_translate(
     return None
 
 
-async def translate_text_resilient(text: str, source_lang: str, target_lang: str) -> str:
+async def translate_text_resilient(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    allow_phonetic_fallback: bool = False,
+) -> str:
     """Resilient translation helper with retries, exponential backoff, chunking & secondary endpoint."""
     src = (source_lang or "auto").split("-")[0].lower()
     tgt = (target_lang or "en").split("-")[0].lower()
@@ -1158,10 +1530,13 @@ async def translate_text_resilient(text: str, source_lang: str, target_lang: str
         for chunk in chunks:
             out_chunk: Optional[str] = None
             for attempt in range(3):
-                out_chunk = await _single_endpoint_translate(session, chunk, src, tgt)
-                if out_chunk and out_chunk.strip():
+                cand = await _single_endpoint_translate(session, chunk, src, tgt)
+                if _is_meaningful_translation(chunk, cand, tgt):
+                    out_chunk = cand
                     break
                 await asyncio.sleep(0.4 * (2 ** attempt) + random.uniform(0.05, 0.2))
+            if not out_chunk and allow_phonetic_fallback and tgt != "en" and chunk.isascii():
+                out_chunk = _phonetic_transliterate_to_script(chunk, tgt)
             translated_chunks.append((out_chunk or chunk).strip())
 
     combined = " ".join(translated_chunks).strip()
@@ -1184,7 +1559,8 @@ def _lookup_curated_locality_part(part: str, target_lang: str) -> Optional[str]:
 
 
 async def render_localized_locality(raw_locality: Optional[str], target_lang: str) -> str:
-    """Renders locality/city cleanly in target_lang using curated mappings first, then resilient translation."""
+    """Renders locality/city cleanly in target_lang using curated mappings, contextual translation,
+    and phonetic transliteration fallback so non-English UI avoids raw echoed Latin strings."""
     base_val = (raw_locality or "Chennai").strip() or "Chennai"
     tgt = (target_lang or "en").split("-")[0].lower()
     if tgt not in LANGUAGES:
@@ -1217,8 +1593,26 @@ async def render_localized_locality(raw_locality: Optional[str], target_lang: st
         if tgt == "en":
             clean_part = part.title() if part.islower() else part
         else:
-            translated = await translate_text_resilient(part, "auto", tgt)
-            clean_part = (translated or part).strip() or part
+            contextual_query = f"{part}, India" if part.isascii() and "india" not in part.lower() else part
+            translated = await translate_text_resilient(
+                contextual_query,
+                "auto",
+                tgt,
+                allow_phonetic_fallback=False,
+            )
+            if not _is_meaningful_translation(contextual_query, translated, tgt):
+                translated = await translate_text_resilient(
+                    part,
+                    "auto",
+                    tgt,
+                    allow_phonetic_fallback=False,
+                )
+            if _is_meaningful_translation(part, translated, tgt):
+                clean_part = translated.strip()
+            elif part.isascii():
+                clean_part = _phonetic_transliterate_to_script(part, tgt)
+            else:
+                clean_part = part
 
         LOCALITY_TRANSLATION_CACHE[part_key] = clean_part
         localized_parts.append(clean_part)
@@ -1264,7 +1658,8 @@ def resolve_deity_day_blessing(cache: dict, lang: str, target_date: Optional[dat
     weekday = ref_date.weekday()
     day_long = DAY_NAMES_LOWER.get(weekday, "")
     day_short = DAY_SHORT_LOWER.get(weekday, "")
-    defaults = LOCALIZED_CARD_DEFAULTS.get(lang) or LOCALIZED_CARD_DEFAULTS["en"]
+    day_defaults = BUILT_IN_DEITY_7DAY.get(day_short) or LOCALIZED_CARD_DEFAULTS.get(lang) or LOCALIZED_CARD_DEFAULTS["en"]
+    fallback_blessing = day_defaults.get(lang) if isinstance(day_defaults, dict) else LOCALIZED_CARD_DEFAULTS["en"]["deity"]
 
     candidate_keys = [
         f"TODAY_{day_short.upper()}" if day_short else "",
@@ -1291,7 +1686,7 @@ def resolve_deity_day_blessing(cache: dict, lang: str, target_date: Optional[dat
                 if not stamped_day or stamped_day in (str(weekday), day_short, day_long):
                     return val
 
-    return defaults["deity"]
+    return fallback_blessing
 
 
 # ---------------------------------------------------------------------------
@@ -1362,6 +1757,44 @@ async def _reconcile_support_tickets_columns(conn: asyncpg.Connection) -> set[st
     return {str(r["column_name"]) for r in rows}
 
 
+async def _reconcile_support_reply_columns(conn: asyncpg.Connection) -> set[str]:
+    for col_name, col_type in EXPECTED_SUPPORT_REPLY_DDL_COLUMNS:
+        try:
+            await conn.execute(
+                f"ALTER TABLE support_ticket_replies ADD COLUMN IF NOT EXISTS {col_name} {col_type};"
+            )
+        except Exception as exc:
+            logger.debug("support_ticket_replies column add skipped for %s: %s", col_name, exc)
+    rows = await conn.fetch(
+        """
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'support_ticket_replies';
+        """
+    )
+    return {str(r["column_name"]) for r in rows}
+
+
+async def _reconcile_admin_draft_columns(conn: asyncpg.Connection) -> set[str]:
+    for col_name, col_type in EXPECTED_ADMIN_DRAFT_DDL_COLUMNS:
+        try:
+            await conn.execute(
+                f"ALTER TABLE admin_support_drafts ADD COLUMN IF NOT EXISTS {col_name} {col_type};"
+            )
+        except Exception as exc:
+            logger.debug("admin_support_drafts column add skipped for %s: %s", col_name, exc)
+    rows = await conn.fetch(
+        """
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'admin_support_drafts';
+        """
+    )
+    return {str(r["column_name"]) for r in rows}
+
+
 async def ensure_subscribers_schema() -> None:
     ddl_statements = [
         """
@@ -1394,6 +1827,15 @@ async def ensure_subscribers_schema() -> None:
         );
         """,
         """
+        CREATE TABLE IF NOT EXISTS locality_geocodes (
+            locality_key VARCHAR(160) PRIMARY KEY,
+            query_label TEXT NOT NULL,
+            lat DOUBLE PRECISION NOT NULL,
+            lon DOUBLE PRECISION NOT NULL,
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        """,
+        """
         CREATE TABLE IF NOT EXISTS support_feedback (
             id SERIAL PRIMARY KEY,
             telegram_id BIGINT NOT NULL,
@@ -1418,6 +1860,34 @@ async def ensure_subscribers_schema() -> None:
             email_dispatched BOOLEAN DEFAULT FALSE,
             created_at TIMESTAMPTZ DEFAULT NOW(),
             closed_at TIMESTAMPTZ
+        );
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS support_ticket_replies (
+            id SERIAL PRIMARY KEY,
+            ticket_id VARCHAR(32),
+            telegram_id BIGINT NOT NULL,
+            admin_chat_id BIGINT,
+            delivery_mode VARCHAR(24) DEFAULT 'bilingual',
+            english_reply TEXT NOT NULL,
+            localized_reply TEXT,
+            target_language VARCHAR(16) DEFAULT 'en',
+            sent_successfully BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        """,
+        """
+        CREATE TABLE IF NOT EXISTS admin_support_drafts (
+            token VARCHAR(64) PRIMARY KEY,
+            ticket_id VARCHAR(32),
+            telegram_id BIGINT NOT NULL,
+            admin_chat_id BIGINT NOT NULL,
+            user_lang VARCHAR(16) DEFAULT 'en',
+            english_reply TEXT NOT NULL,
+            localized_reply TEXT,
+            status VARCHAR(24) DEFAULT 'pending',
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '24 hours')
         );
         """,
         """
@@ -1448,15 +1918,183 @@ async def ensure_subscribers_schema() -> None:
             await conn.execute("ALTER TABLE daily_deliveries ADD COLUMN IF NOT EXISTS message_id BIGINT;")
             cols = await _reconcile_subscribers_columns(conn, force_refresh=True)
             tkt_cols = await _reconcile_support_tickets_columns(conn)
+            rep_cols = await _reconcile_support_reply_columns(conn)
+            drf_cols = await _reconcile_admin_draft_columns(conn)
             logger.info(
-                "Database schema verified successfully. subscribers=%s | support_tickets=%s",
+                "Database schema verified successfully. subscribers=%s | support_tickets=%s | "
+                "support_ticket_replies=%s | admin_support_drafts=%s",
                 sorted(cols),
                 sorted(tkt_cols),
+                sorted(rep_cols),
+                sorted(drf_cols),
             )
     except Exception as exc:
-        logger.warning("Schema check notice: %s", exc)
+        logger.error("Schema check notice: %s", exc)
 
 
+# ---------------------------------------------------------------------------
+# Locality Weather (Open-Meteo + Postgres Geocode Cache) & Gold/Silver Helpers
+# ---------------------------------------------------------------------------
+async def _get_or_geocode_locality(raw_locality: str) -> Optional[tuple[float, float]]:
+    loc_key = normalize_locality_key(raw_locality)
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT lat, lon FROM locality_geocodes WHERE locality_key = $1;",
+                loc_key,
+            )
+            if row and row["lat"] is not None and row["lon"] is not None:
+                return float(row["lat"]), float(row["lon"])
+    except Exception as exc:
+        logger.error("Geocode cache read error for %s: %s", loc_key, exc)
+
+    candidates = []
+    if raw_locality and raw_locality.strip():
+        candidates.append(raw_locality.strip())
+    if "," in (raw_locality or ""):
+        city_only = raw_locality.split(",")[-1].strip()
+        if city_only and city_only not in candidates:
+            candidates.append(city_only)
+
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    async with aiohttp.ClientSession() as session:
+        for q_str in candidates:
+            try:
+                async with session.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": q_str, "count": 1, "language": "en", "format": "json"},
+                    timeout=aiohttp.ClientTimeout(total=8),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json(content_type=None)
+                        results = (data or {}).get("results") or []
+                        if results:
+                            lat = float(results[0]["latitude"])
+                            lon = float(results[0]["longitude"])
+                            break
+            except Exception as exc:
+                logger.warning("Open-Meteo geocoding error for %r: %s", q_str, exc)
+
+    if lat is not None and lon is not None:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    INSERT INTO locality_geocodes (locality_key, query_label, lat, lon, updated_at)
+                    VALUES ($1, $2, $3, $4, NOW())
+                    ON CONFLICT (locality_key)
+                    DO UPDATE SET lat = EXCLUDED.lat, lon = EXCLUDED.lon, updated_at = NOW();
+                    """,
+                    loc_key,
+                    raw_locality,
+                    lat,
+                    lon,
+                )
+        except Exception as exc:
+            logger.error("Geocode cache upsert error for %s: %s", loc_key, exc)
+        return lat, lon
+    return None
+
+
+async def fetch_live_locality_weather(raw_locality: str, lang: str) -> Optional[str]:
+    coords = await _get_or_geocode_locality(raw_locality)
+    if not coords:
+        return None
+    lat, lon = coords
+    try:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "current": "temperature_2m,weather_code",
+                    "daily": "precipitation_probability_max",
+                    "timezone": "Asia/Kolkata",
+                    "forecast_days": 1,
+                },
+                timeout=aiohttp.ClientTimeout(total=8),
+            ) as resp:
+                if resp.status != 200:
+                    return None
+                data = await resp.json(content_type=None)
+                cur = (data or {}).get("current") or {}
+                daily = (data or {}).get("daily") or {}
+                temp = cur.get("temperature_2m")
+                rain_list = daily.get("precipitation_probability_max") or []
+                rain_pct = rain_list[0] if rain_list else None
+                loc_label = await render_localized_locality(raw_locality, lang)
+
+                if lang == "ta":
+                    base = f"🌦 <b>வானிலை [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>வானிலை [{loc_label}]:</b> சீரான வானிலை"
+                    if rain_pct is not None:
+                        base += f" • {rain_pct}% மழை வாய்ப்பு"
+                    return base
+                if lang == "hi":
+                    base = f"🌦 <b>मौसम [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>मौसम [{loc_label}]:</b> सामान्य मौसम"
+                    if rain_pct is not None:
+                        base += f" • {rain_pct}% बारिश की संभावना"
+                    return base
+                if lang == "te":
+                    base = f"🌦 <b>వాతావరణం [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>వాతావరణం [{loc_label}]:</b> సాధారణ వాతావరణం"
+                    if rain_pct is not None:
+                        base += f" • {rain_pct}% వర్షం అవకాశం"
+                    return base
+                if lang == "kn":
+                    base = f"🌦 <b>ಹವಾಮಾನ [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>ಹವಾಮಾನ [{loc_label}]:</b> ಸಾಮಾನ್ಯ ಹವಾಮಾನ"
+                    if rain_pct is not None:
+                        base += f" • {rain_pct}% ಮಳೆ ಸಾಧ್ಯತೆ"
+                    return base
+                if lang == "ml":
+                    base = f"🌦 <b>കാലാവസ്ഥ [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>കാലാവസ്ഥ [{loc_label}]:</b> സാധാരണ കാലാവസ്ഥ"
+                    if rain_pct is not None:
+                        base += f" • {rain_pct}% മഴ സാധ്യത"
+                    return base
+
+                base = f"🌦 <b>Weather [{loc_label}]:</b> {temp}°C" if temp is not None else f"🌦 <b>Weather [{loc_label}]:</b> Pleasant conditions"
+                if rain_pct is not None:
+                    base += f" • {rain_pct}% rain chance"
+                return base
+    except Exception as exc:
+        logger.warning("Open-Meteo forecast error for %s (%s,%s): %s", raw_locality, lat, lon, exc)
+        return None
+
+
+def _format_localized_gold_block(gold_dict: dict, raw_locality: str, lang: str, today_ist: date) -> str:
+    defaults = LOCALIZED_CARD_DEFAULTS.get(lang) or LOCALIZED_CARD_DEFAULTS["en"]
+    g_lbl = get_gold_rate_label(lang)
+    s_lbl = get_silver_rate_label(lang)
+    gold_24k = gold_dict.get("gold_24k_per_10g") or gold_dict.get("gold_24k") or gold_dict.get("gold_10g")
+    gold_22k = gold_dict.get("gold_22k_per_10g") or gold_dict.get("gold_22k") or gold_dict.get("gold_22k_10g")
+    silver_1kg = gold_dict.get("silver_per_kg") or gold_dict.get("silver_1kg") or gold_dict.get("silver")
+    as_of = str(gold_dict.get("as_of_date") or gold_dict.get("date") or today_ist.strftime("%d %b %Y"))
+
+    if gold_24k or gold_22k or silver_1kg:
+        parts = []
+        if gold_24k:
+            parts.append(f"🟡 <b>{g_lbl} (24K/10g):</b> ₹{gold_24k}")
+        if gold_22k:
+            parts.append(f"<b>22K/10g:</b> ₹{gold_22k}")
+        if silver_1kg:
+            parts.append(f"⚪️ <b>{s_lbl} (1kg):</b> ₹{silver_1kg}")
+        return " | ".join(parts) + f" <i>[{as_of}]</i>"
+
+    localized_str = gold_dict.get(lang)
+    if isinstance(localized_str, str) and localized_str.strip():
+        return (
+            localized_str.replace("Gold Rate", g_lbl)
+            .replace("Silver Rate", s_lbl)
+        )
+
+    return defaults["gold"].format(date=today_ist.strftime("%d %b %Y"))
+
+
+# ---------------------------------------------------------------------------
+# Delivery & Cleanup Helpers
+# ---------------------------------------------------------------------------
 async def record_daily_delivery_with_message_id(
     telegram_id: int,
     edition_date_obj: date,
@@ -1543,7 +2181,7 @@ async def cleanup_prior_daily_deliveries(
                     """
                     UPDATE daily_deliveries
                     SET message_id = NULL
-                    WHERE telegram_id = 1ANDeditiondate=ANY(2::date[]);
+                    WHERE telegram_id = $1 AND edition_date = ANY($2::date[]); 
                     """,
                     telegram_id,
                     deleted_dates,
@@ -1552,6 +2190,9 @@ async def cleanup_prior_daily_deliveries(
             pass
 
 
+# ---------------------------------------------------------------------------
+# Support Ticket Persistence, Reply Audit Log, Drafts & Guided Reply Preview
+# ---------------------------------------------------------------------------
 async def _send_support_email_smtp(
     ticket_id: str,
     telegram_id: int,
@@ -1606,93 +2247,675 @@ async def _insert_support_ticket_record(
     english_translation: str,
     email_dispatched: bool,
 ) -> None:
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        cols = await _reconcile_support_tickets_columns(conn)
-        candidate = {
-            "ticket_id": ticket_id,
-            "telegram_id": telegram_id,
-            "username": username,
-            "preferred_language": lang,
-            "category": category,
-            "message_text": message_text,
-            "original_message": message_text,
-            "english_translation": english_translation,
-            "status": "open",
-            "email_dispatched": email_dispatched,
-        }
-        ins_cols: list[str] = []
-        placeholders: list[str] = []
-        params: list[object] = []
-        for k, v in candidate.items():
-            if k in cols:
-                ins_cols.append(k)
-                params.append(v)
-                placeholders.append(f"${len(params)}")
-        if "created_at" in cols:
-            ins_cols.append("created_at")
-            placeholders.append("NOW()")
-        sql = f"INSERT INTO support_tickets ({', '.join(ins_cols)}) VALUES ({', '.join(placeholders)});"
-        await conn.execute(sql, *params)
+    record_obj = {
+        "ticket_id": ticket_id,
+        "telegram_id": telegram_id,
+        "username": username,
+        "preferred_language": lang,
+        "category": category,
+        "message_text": message_text,
+        "original_message": message_text,
+        "english_translation": english_translation,
+        "status": "open",
+        "email_dispatched": email_dispatched,
+    }
+    SUPPORT_TICKET_STORE[ticket_id.upper()] = record_obj
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            ins_cols: list[str] = []
+            placeholders: list[str] = []
+            params: list[object] = []
+            for k, v in record_obj.items():
+                if k in cols:
+                    ins_cols.append(k)
+                    params.append(v)
+                    placeholders.append(f"${len(params)}")
+            if "created_at" in cols:
+                ins_cols.append("created_at")
+                placeholders.append("NOW()")
+            sql = f"INSERT INTO support_tickets ({', '.join(ins_cols)}) VALUES ({', '.join(placeholders)});"
+            await conn.execute(sql, *params)
+    except Exception as exc:
+        logger.error("Failed persisting support_ticket %s to DB: %s", ticket_id, exc)
 
 
 async def _lookup_ticket_in_db(ticket_id: str) -> Optional[dict]:
     norm_id = (ticket_id or "").strip().upper()
     if not norm_id:
         return None
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        cols = await _reconcile_support_tickets_columns(conn)
-        if "ticket_id" not in cols:
-            return None
-        row = await conn.fetchrow(
-            """
-            SELECT *
-            FROM support_tickets
-            WHERE UPPER(ticket_id) = $1
-            ORDER BY created_at DESC NULLS LAST
-            LIMIT 1;
-            """,
-            norm_id,
-        )
-        return record_to_dict(row) if row else None
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            if "ticket_id" not in cols:
+                return SUPPORT_TICKET_STORE.get(norm_id)
+            row = await conn.fetchrow(
+                """
+                SELECT *
+                FROM support_tickets
+                WHERE UPPER(ticket_id) = $1
+                ORDER BY created_at DESC NULLS LAST
+                LIMIT 1;
+                """,
+                norm_id,
+            )
+            if row:
+                d = record_to_dict(row)
+                SUPPORT_TICKET_STORE[norm_id] = d
+                return d
+    except Exception as exc:
+        logger.error("Failed looking up support_ticket %s in DB: %s", norm_id, exc)
+    return SUPPORT_TICKET_STORE.get(norm_id)
 
 
 async def _mark_ticket_replied_in_db(
     ticket_id: Optional[str],
     telegram_id: int,
 ) -> None:
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        cols = await _reconcile_support_tickets_columns(conn)
-        set_parts: list[str] = []
-        if "status" in cols:
-            set_parts.append("status = 'replied'")
-        if "closed_at" in cols:
-            set_parts.append("closed_at = NOW()")
-        if not set_parts:
-            return
-        if ticket_id and "ticket_id" in cols:
-            await conn.execute(
-                f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($1);",
-                ticket_id.strip(),
+    if ticket_id and ticket_id.upper() in SUPPORT_TICKET_STORE:
+        SUPPORT_TICKET_STORE[ticket_id.upper()]["status"] = "replied"
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            set_parts: list[str] = []
+            if "status" in cols:
+                set_parts.append("status = 'replied'")
+            if "closed_at" in cols:
+                set_parts.append("closed_at = NOW()")
+            if not set_parts:
+                return
+            if ticket_id and "ticket_id" in cols:
+                await conn.execute(
+                    f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($1);",
+                    ticket_id.strip(),
+                )
+            else:
+                await conn.execute(
+                    f"""
+                    UPDATE support_tickets
+                    SET {', '.join(set_parts)}
+                    WHERE id = (
+                        SELECT id FROM support_tickets
+                        WHERE telegram_id = $1
+                        ORDER BY created_at DESC NULLS LAST
+                        LIMIT 1
+                    );
+                    """,
+                    telegram_id,
+                )
+    except Exception as exc:
+        logger.error("Failed marking ticket replied (%s, uid=%s): %s", ticket_id, telegram_id, exc)
+
+
+async def _upsert_admin_draft_in_db(
+    token: str,
+    ticket_id: Optional[str],
+    telegram_id: int,
+    admin_chat_id: int,
+    user_lang: str,
+    english_reply: str,
+    localized_reply: str,
+    status: str = "pending",
+) -> None:
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_admin_draft_columns(conn)
+            values = {
+                "token": token,
+                "ticket_id": ticket_id,
+                "telegram_id": telegram_id,
+                "admin_chat_id": admin_chat_id,
+                "user_lang": user_lang,
+                "english_reply": english_reply,
+                "localized_reply": localized_reply,
+                "status": status,
+            }
+            ins_cols: list[str] = []
+            placeholders: list[str] = []
+            params: list[object] = []
+            for k, v in values.items():
+                if k in cols:
+                    ins_cols.append(k)
+                    params.append(v)
+                    placeholders.append(f"${len(params)}")
+            if "created_at" in cols:
+                ins_cols.append("created_at")
+                placeholders.append("NOW()")
+            if "expires_at" in cols:
+                ins_cols.append("expires_at")
+                placeholders.append("NOW() + INTERVAL '24 hours'")
+            if not ins_cols or "token" not in ins_cols:
+                return
+            update_parts = [
+                f"{c} = EXCLUDED.{c}"
+                for c in ins_cols
+                if c not in ("token", "created_at")
+            ]
+            sql = (
+                f"INSERT INTO admin_support_drafts ({', '.join(ins_cols)}) "
+                f"VALUES ({', '.join(placeholders)}) "
+                f"ON CONFLICT (token) DO UPDATE SET {', '.join(update_parts)};"
             )
-        else:
-            await conn.execute(
-                f"""
-                UPDATE support_tickets
-                SET {', '.join(set_parts)}
-                WHERE id = (
-                    SELECT id FROM support_tickets
-                    WHERE telegram_id = $1
-                    ORDER BY created_at DESC NULLS LAST
-                    LIMIT 1
-                );
+            await conn.execute(sql, *params)
+    except Exception as exc:
+        logger.error("Failed persisting admin_support_draft token=%s: %s", token, exc)
+
+
+async def _load_pending_admin_draft(token: str) -> Optional[dict]:
+    cached = PENDING_ADMIN_REPLIES.get(token)
+    if cached:
+        return cached
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await _reconcile_admin_draft_columns(conn)
+            row = await conn.fetchrow(
+                """
+                SELECT token, ticket_id, telegram_id, admin_chat_id, user_lang,
+                       english_reply, localized_reply, status
+                FROM admin_support_drafts
+                WHERE token = $1
+                  AND status = 'pending'
+                  AND (expires_at IS NULL OR expires_at > NOW());
                 """,
-                telegram_id,
+                token,
             )
+            if row:
+                d = record_to_dict(row)
+                PENDING_ADMIN_REPLIES[token] = d
+                return d
+    except Exception as exc:
+        logger.error("Failed loading pending admin_support_draft token=%s: %s", token, exc)
+    return None
 
 
+async def _update_admin_draft_status_in_db(token: str, status: str) -> None:
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await _reconcile_admin_draft_columns(conn)
+            await conn.execute(
+                "UPDATE admin_support_drafts SET status = $2 WHERE token = $1;",
+                token,
+                status,
+            )
+    except Exception as exc:
+        logger.error("Failed updating admin_support_draft status token=%s -> %s: %s", token, status, exc)
+
+
+async def _record_support_ticket_reply(
+    ticket_id: Optional[str],
+    telegram_id: int,
+    admin_chat_id: Optional[int],
+    delivery_mode: str,
+    english_reply: str,
+    localized_reply: Optional[str],
+    target_language: str,
+    sent_successfully: bool,
+) -> None:
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_reply_columns(conn)
+            values = {
+                "ticket_id": ticket_id,
+                "telegram_id": telegram_id,
+                "admin_chat_id": admin_chat_id,
+                "delivery_mode": delivery_mode,
+                "english_reply": english_reply,
+                "localized_reply": localized_reply,
+                "target_language": target_language,
+                "sent_successfully": sent_successfully,
+            }
+            ins_cols: list[str] = []
+            placeholders: list[str] = []
+            params: list[object] = []
+            for k, v in values.items():
+                if k in cols:
+                    ins_cols.append(k)
+                    params.append(v)
+                    placeholders.append(f"${len(params)}")
+            if "created_at" in cols:
+                ins_cols.append("created_at")
+                placeholders.append("NOW()")
+            if not ins_cols:
+                return
+            sql = (
+                f"INSERT INTO support_ticket_replies ({', '.join(ins_cols)}) "
+                f"VALUES ({', '.join(placeholders)});"
+            )
+            await conn.execute(sql, *params)
+    except Exception as exc:
+        logger.error(
+            "Failed recording support_ticket_replies for ticket=%s uid=%s: %s",
+            ticket_id,
+            telegram_id,
+            exc,
+        )
+
+
+def _build_admin_support_keyboard(ticket_id: str, telegram_id: int) -> InlineKeyboardMarkup:
+    clean_tkt = (ticket_id or "NONE").upper()
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    bold_btn("🌐 Translate Original"),
+                    callback_data=f"sup_tr:{clean_tkt}:{telegram_id}",
+                ),
+                InlineKeyboardButton(
+                    bold_btn("✍️ Reply to User"),
+                    callback_data=f"sup_rp:{clean_tkt}:{telegram_id}",
+                ),
+            ]
+        ]
+    )
+
+
+async def admin_support_action_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    if not query or not query.data:
+        return
+    await query.answer()
+
+    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    actual_chat_id = query.message.chat_id if query.message else (update.effective_chat.id if update.effective_chat else None)
+    if admin_chat_id is None or actual_chat_id != admin_chat_id:
+        logger.warning("Unauthorized admin support callback in chat=%s (expected=%s): %s", actual_chat_id, admin_chat_id, admin_err)
+        return
+
+    parts = query.data.split(":")
+    action = parts[0]
+
+    if action == "sup_tr" and len(parts) == 3:
+        _, tkt_id, uid_str = parts
+        try:
+            target_uid = int(uid_str)
+        except ValueError:
+            target_uid = 0
+
+        tkt_row = await _lookup_ticket_in_db(tkt_id) if tkt_id != "NONE" else None
+        src_text = (
+            (tkt_row or {}).get("original_message")
+            or (tkt_row or {}).get("message_text")
+            or ""
+        )
+        if not src_text and query.message:
+            raw_msg = query.message.text or query.message.caption or ""
+            m = re.search(r"Original Message:\s*\n(.+?)(?:\n\n|\n<i>|$)", raw_msg, re.DOTALL)
+            if m:
+                src_text = m.group(1).strip()
+
+        user_lang, _ = await _get_user_lang_and_row(target_uid, (tkt_row or {}).get("preferred_language") or "en")
+        translated = await translate_text_resilient(src_text, "auto", "en", allow_phonetic_fallback=False)
+        if not _is_meaningful_translation(src_text, translated, "en"):
+            translated = f"(Already in English or auto-detected {user_lang}): {src_text}"
+
+        await context.bot.send_message(
+            chat_id=admin_chat_id,
+            text=(
+                f"🌐 <b>Translation — {tkt_id}</b> (User <code>{target_uid}</code>, lang={user_lang})\n\n"
+                f"<b>Original:</b>\n{src_text}\n\n"
+                f"<b>English Translation:</b>\n{translated}"
+            ),
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    if action == "sup_rp" and len(parts) == 3:
+        _, tkt_id, uid_str = parts
+        try:
+            target_uid = int(uid_str)
+        except ValueError:
+            await context.bot.send_message(chat_id=admin_chat_id, text="⚠️ Invalid user ID in support button.")
+            return
+        tkt_row = await _lookup_ticket_in_db(tkt_id) if tkt_id != "NONE" else None
+        user_lang, _ = await _get_user_lang_and_row(target_uid, (tkt_row or {}).get("preferred_language") or "en")
+        ADMIN_AWAITING_REPLY_CONTEXT[admin_chat_id] = {
+            "ticket_id": tkt_id if tkt_id != "NONE" else None,
+            "telegram_id": target_uid,
+            "user_lang": user_lang,
+        }
+        await context.bot.send_message(
+            chat_id=admin_chat_id,
+            text=(
+                f"✍️ <b>Enter Reply for Ticket <code>{tkt_id}</code></b> (User <code>{target_uid}</code> • Lang: <b>{user_lang}</b>)\n"
+                "Type your reply message in English next:"
+            ),
+            parse_mode=ParseMode.HTML,
+        )
+        return
+
+    if action in ("sup_ok", "sup_ed", "sup_en") and len(parts) == 3:
+        _, uid_str, token = parts
+        draft = await _load_pending_admin_draft(token)
+        if not draft:
+            await context.bot.send_message(chat_id=admin_chat_id, text="⚠️ Reply preview expired or already handled.")
+            return
+
+        target_uid = int(draft.get("telegram_id") or uid_str)
+        tkt_id = draft.get("ticket_id")
+        user_lang = draft.get("user_lang") or "en"
+        eng_text = draft.get("english_reply") or ""
+        loc_text = draft.get("localized_reply") or eng_text
+
+        if action == "sup_ed":
+            PENDING_ADMIN_REPLIES.pop(token, None)
+            await _update_admin_draft_status_in_db(token, "editing")
+            ADMIN_AWAITING_REPLY_CONTEXT[admin_chat_id] = {
+                "ticket_id": tkt_id,
+                "telegram_id": target_uid,
+                "user_lang": user_lang,
+            }
+            await context.bot.send_message(
+                chat_id=admin_chat_id,
+                text=f"✏️ Please type your updated English reply for User <code>{target_uid}</code>:",
+                parse_mode=ParseMode.HTML,
+            )
+            return
+
+        PENDING_ADMIN_REPLIES.pop(token, None)
+        if action == "sup_en":
+            final_body = eng_text
+            delivery_mode = "english_only"
+            logged_localized: Optional[str] = None
+        else:
+            if user_lang != "en" and _is_meaningful_translation(eng_text, loc_text, user_lang):
+                final_body = f"{loc_text}\n\n<b>English:</b>\n{eng_text}"
+                delivery_mode = "bilingual"
+                logged_localized = loc_text
+            else:
+                final_body = eng_text
+                delivery_mode = "english_only"
+                logged_localized = None
+
+        footer = f"\n\n<i>Ticket: <code>{tkt_id}</code></i>" if tkt_id else ""
+        try:
+            await context.bot.send_message(
+                chat_id=target_uid,
+                text=f"💬 <b>AURA Support Reply:</b>\n{final_body}{footer}",
+                parse_mode=ParseMode.HTML,
+            )
+            await _update_admin_draft_status_in_db(token, "sent")
+            await _record_support_ticket_reply(
+                ticket_id=tkt_id,
+                telegram_id=target_uid,
+                admin_chat_id=admin_chat_id,
+                delivery_mode=delivery_mode,
+                english_reply=eng_text,
+                localized_reply=logged_localized,
+                target_language=user_lang,
+                sent_successfully=True,
+            )
+            await _mark_ticket_replied_in_db(tkt_id, target_uid)
+            mode_label = "English Only" if delivery_mode == "english_only" else f"Bilingual ({user_lang})"
+            await context.bot.send_message(
+                chat_id=admin_chat_id,
+                text=f"✅ Sent [{mode_label}] to User <code>{target_uid}</code>" + (f" (<code>{tkt_id}</code>)" if tkt_id else ""),
+                parse_mode=ParseMode.HTML,
+            )
+        except Exception as exc:
+            await _record_support_ticket_reply(
+                ticket_id=tkt_id,
+                telegram_id=target_uid,
+                admin_chat_id=admin_chat_id,
+                delivery_mode=delivery_mode,
+                english_reply=eng_text,
+                localized_reply=logged_localized,
+                target_language=user_lang,
+                sent_successfully=False,
+            )
+            logger.error("Failed sending confirmed admin reply to uid=%s: %s", target_uid, exc)
+            await context.bot.send_message(chat_id=admin_chat_id, text=f"⚠️ Failed to send reply to {target_uid}: {exc}")
+
+
+async def _stage_guided_reply_preview(
+    bot,
+    admin_chat_id: int,
+    target_uid: int,
+    english_reply: str,
+    preferred_lang: Optional[str] = None,
+    ticket_id: Optional[str] = None,
+) -> None:
+    db_lang, _ = await _get_user_lang_and_row(target_uid, preferred_lang or "en")
+    user_lang = (preferred_lang or db_lang or "en").split("-")[0].lower()
+    if user_lang not in LANGUAGES:
+        user_lang = "en"
+
+    if user_lang != "en":
+        localized_reply = await translate_text_resilient(english_reply, "en", user_lang, allow_phonetic_fallback=False)
+        if not _is_meaningful_translation(english_reply, localized_reply, user_lang):
+            localized_reply = english_reply
+    else:
+        localized_reply = english_reply
+
+    token = f"{target_uid}_{random.randint(1000, 9999)}"
+    draft_payload = {
+        "token": token,
+        "ticket_id": ticket_id,
+        "telegram_id": target_uid,
+        "admin_chat_id": admin_chat_id,
+        "user_lang": user_lang,
+        "english_reply": english_reply,
+        "localized_reply": localized_reply,
+        "status": "pending",
+    }
+    PENDING_ADMIN_REPLIES[token] = draft_payload
+    await _upsert_admin_draft_in_db(
+        token=token,
+        ticket_id=ticket_id,
+        telegram_id=target_uid,
+        admin_chat_id=admin_chat_id,
+        user_lang=user_lang,
+        english_reply=english_reply,
+        localized_reply=localized_reply,
+        status="pending",
+    )
+
+    lang_label = LANG_NAMES_ENGLISH.get(user_lang, user_lang)
+    tkt_line = f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n" if ticket_id else ""
+    preview_text = (
+        f"📋 <b>Reply Preview</b>\n"
+        f"{tkt_line}"
+        f"• <b>User ID:</b> <code>{target_uid}</code> ({lang_label})\n\n"
+        f"<b>Original English:</b>\n{english_reply}\n\n"
+        f"<b>Translated {lang_label}:</b>\n{localized_reply}"
+    )
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton(bold_btn("✅ Confirm & Send"), callback_data=f"sup_ok:{target_uid}:{token}")],
+            [
+                InlineKeyboardButton(bold_btn("✏️ Edit Reply"), callback_data=f"sup_ed:{target_uid}:{token}"),
+                InlineKeyboardButton(bold_btn("🌐 Send English Only"), callback_data=f"sup_en:{target_uid}:{token}"),
+            ],
+        ]
+    )
+    await bot.send_message(
+        chat_id=admin_chat_id,
+        text=preview_text,
+        parse_mode=ParseMode.HTML,
+        reply_markup=kb,
+    )
+
+
+async def _deliver_bilingual_support_reply(
+    bot,
+    target_uid: int,
+    english_reply: str,
+    preferred_lang: Optional[str] = None,
+    ticket_id: Optional[str] = None,
+    admin_chat_id: Optional[int] = None,
+) -> tuple[bool, str, str]:
+    db_lang, _ = await _get_user_lang_and_row(target_uid, preferred_lang or "en")
+    user_lang = (preferred_lang or db_lang or "en").split("-")[0].lower()
+    if user_lang not in LANGUAGES:
+        user_lang = "en"
+
+    localized_for_log: Optional[str] = None
+    delivery_mode = "english_only"
+    if user_lang != "en":
+        localized_reply = await translate_text_resilient(english_reply, "en", user_lang, allow_phonetic_fallback=False)
+        if _is_meaningful_translation(english_reply, localized_reply, user_lang):
+            body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
+            localized_for_log = localized_reply
+            delivery_mode = "bilingual"
+        else:
+            body = english_reply
+    else:
+        body = english_reply
+
+    footer = f"\n\n<i>Ticket: <code>{ticket_id}</code></i>" if ticket_id else ""
+    try:
+        await bot.send_message(
+            chat_id=target_uid,
+            text=f"💬 <b>AURA Support Reply:</b>\n{body}{footer}",
+            parse_mode=ParseMode.HTML,
+        )
+        await _record_support_ticket_reply(
+            ticket_id=ticket_id,
+            telegram_id=target_uid,
+            admin_chat_id=admin_chat_id,
+            delivery_mode=delivery_mode,
+            english_reply=english_reply,
+            localized_reply=localized_for_log,
+            target_language=user_lang,
+            sent_successfully=True,
+        )
+        return True, user_lang, ""
+    except Exception as exc:
+        await _record_support_ticket_reply(
+            ticket_id=ticket_id,
+            telegram_id=target_uid,
+            admin_chat_id=admin_chat_id,
+            delivery_mode=delivery_mode,
+            english_reply=english_reply,
+            localized_reply=localized_for_log,
+            target_language=user_lang,
+            sent_successfully=False,
+        )
+        return False, user_lang, str(exc)
+
+
+async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    actual_chat_id = update.effective_chat.id if update.effective_chat else None
+    if admin_chat_id is None:
+        logger.warning("ADMIN_SUPPORT_CHAT_ID misconfigured (%s) when /reply called in chat=%s", admin_err, actual_chat_id)
+        if update.message:
+            await update.message.reply_text(f"⚠️ Support chat misconfigured: {admin_err}")
+        return
+    if actual_chat_id != admin_chat_id:
+        logger.warning(
+            "ADMIN_SUPPORT_CHAT_ID mismatch: configured=%s actual=%s",
+            admin_chat_id,
+            actual_chat_id,
+        )
+        if update.message:
+            await update.message.reply_text(
+                f"⚠️ Unauthorized support chat ({actual_chat_id}). Expected {admin_chat_id}."
+            )
+        return
+
+    if not context.args or len(context.args) < 2:
+        await update.message.reply_text("Usage: /reply <TKT-YYYYMMDD-XXXX or telegram_id> <message>")
+        return
+
+    first_arg = context.args[0].strip()
+    english_reply = " ".join(context.args[1:]).strip()
+    if not english_reply:
+        await update.message.reply_text("⚠️ Reply message cannot be empty.")
+        return
+
+    resolved_ticket_id: Optional[str] = None
+    resolved_lang: Optional[str] = None
+    target_uid: Optional[int] = None
+
+    if TICKET_ID_PATTERN.match(first_arg):
+        resolved_ticket_id = first_arg.upper()
+        tkt_row = await _lookup_ticket_in_db(resolved_ticket_id)
+        if not tkt_row:
+            await update.message.reply_text(f"⚠️ Ticket <code>{resolved_ticket_id}</code> not found in database.", parse_mode=ParseMode.HTML)
+            return
+        target_uid = int(tkt_row["telegram_id"])
+        resolved_lang = tkt_row.get("preferred_language") or "en"
+    else:
+        try:
+            target_uid = int(first_arg)
+        except ValueError:
+            await update.message.reply_text("⚠️ Invalid ticket ID or telegram_id.")
+            return
+
+    ok, user_lang, err = await _deliver_bilingual_support_reply(
+        context.bot,
+        target_uid,
+        english_reply,
+        preferred_lang=resolved_lang,
+        ticket_id=resolved_ticket_id,
+        admin_chat_id=actual_chat_id,
+    )
+    if ok:
+        await _mark_ticket_replied_in_db(resolved_ticket_id, target_uid)
+        label = resolved_ticket_id or str(target_uid)
+        await update.message.reply_text(f"✅ Sent to {label} ({user_lang}).")
+    else:
+        await update.message.reply_text(f"⚠️ Failed to send to {resolved_ticket_id or target_uid}: {err}")
+
+
+async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    actual_chat_id = update.effective_chat.id if update.effective_chat else None
+    if admin_chat_id is None or not update.message:
+        return
+    if actual_chat_id != admin_chat_id:
+        logger.warning(
+            "ADMIN_SUPPORT_CHAT_ID mismatch on forwarded reply: configured=%s actual=%s",
+            admin_chat_id,
+            actual_chat_id,
+        )
+        return
+
+    english_reply = (update.message.text or "").strip()
+    if not english_reply:
+        await update.message.reply_text("⚠️ Please type a non-empty text reply.")
+        return
+
+    extracted_tkt: Optional[str] = None
+    target_uid: Optional[int] = None
+    resolved_lang: Optional[str] = None
+
+    if update.message.reply_to_message:
+        extracted_tkt, target_uid = _extract_ticket_and_uid_from_admin_reply(update)
+        if extracted_tkt:
+            tkt_row = await _lookup_ticket_in_db(extracted_tkt)
+            if tkt_row:
+                target_uid = int(tkt_row["telegram_id"])
+                resolved_lang = tkt_row.get("preferred_language") or "en"
+    elif actual_chat_id in ADMIN_AWAITING_REPLY_CONTEXT:
+        pending_ctx = ADMIN_AWAITING_REPLY_CONTEXT.pop(actual_chat_id)
+        extracted_tkt = pending_ctx.get("ticket_id")
+        target_uid = pending_ctx.get("telegram_id")
+        resolved_lang = pending_ctx.get("user_lang")
+
+    if not target_uid:
+        return
+
+    await _stage_guided_reply_preview(
+        bot=context.bot,
+        admin_chat_id=actual_chat_id,
+        target_uid=int(target_uid),
+        english_reply=english_reply,
+        preferred_lang=resolved_lang,
+        ticket_id=extracted_tkt,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Schema Introspection & Subscriber Persistence
+# ---------------------------------------------------------------------------
 async def _execute_dynamic_subscriber_upsert(
     conn: asyncpg.Connection,
     cols: set[str],
@@ -2084,6 +3307,7 @@ async def edit_existing_card_in_place(
     context: Optional[ContextTypes.DEFAULT_TYPE] = None,
     show_gold_silver: bool = True,
     show_weather: bool = True,
+    raw_locality: Optional[str] = None,
 ) -> bool:
     """Edits the existing daily card message in-place (caption or text) so toggling
     Gold/Silver or Weather updates the card immediately without deleting and recreating it."""
@@ -2101,7 +3325,7 @@ async def edit_existing_card_in_place(
     if meta is None and context is not None:
         meta = context.user_data.get("card_msg_meta", {}).get(target_msg_id)
 
-    message_text = _build_card_message_from_cache(
+    message_text = await _build_card_message_from_cache(
         cache,
         lang,
         rasi,
@@ -2109,6 +3333,7 @@ async def edit_existing_card_in_place(
         target_date,
         show_gold_silver=show_gold_silver,
         show_weather=show_weather,
+        raw_locality=raw_locality,
     )
     reply_markup = build_daily_action_keyboard(telegram_id, lang, str(target_date))
 
@@ -2175,13 +3400,14 @@ async def deliver_card_to_chat(
     delete_triggered_message_id: Optional[int] = None,
     show_gold_silver: bool = True,
     show_weather: bool = True,
+    raw_locality: Optional[str] = None,
 ) -> Optional[int]:
     """Delivers the daily card with deity image, clears older cards, tracks delivery, and returns msg_id."""
     if context is not None:
         context.user_data["pre_card_mode"] = False
         context.user_data.pop("confirm_msg_id", None)
 
-    message_text = _build_card_message_from_cache(
+    message_text = await _build_card_message_from_cache(
         cache,
         lang,
         rasi,
@@ -2189,6 +3415,7 @@ async def deliver_card_to_chat(
         target_date,
         show_gold_silver=show_gold_silver,
         show_weather=show_weather,
+        raw_locality=raw_locality,
     )
     reply_markup = build_daily_action_keyboard(telegram_id, lang, str(target_date))
     deity_path = resolve_deity_image_path(target_date)
@@ -2966,7 +4193,7 @@ async def _refresh_card_after_profile_change(
             )
             if not rows:
                 rows = await conn.fetch(
-                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 30;"
+                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 60;"
                 )
     except Exception as exc:
         logger.warning("Cache/DB lookup on profile card refresh: %s", exc)
@@ -2995,6 +4222,7 @@ async def _refresh_card_after_profile_change(
             context=context,
             show_gold_silver=show_gold,
             show_weather=show_weather,
+            raw_locality=raw_loc,
         )
 
     if not edited_in_place:
@@ -3010,6 +4238,7 @@ async def _refresh_card_after_profile_change(
             context=context,
             show_gold_silver=show_gold,
             show_weather=show_weather,
+            raw_locality=raw_loc,
         )
     context.user_data["profile_dirty"] = False
 
@@ -3199,11 +4428,11 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
         return FEEDBACK_TEXT
 
     ticket_id = generate_ticket_id(datetime.now(IST))
-    english_translation = (
-        await translate_text_resilient(feedback_body, lang, "en")
-        if lang != "en"
-        else feedback_body
+    english_translation = await translate_text_resilient(
+        feedback_body, "auto", "en", allow_phonetic_fallback=False
     )
+    if not _is_meaningful_translation(feedback_body, english_translation, "en"):
+        english_translation = feedback_body
 
     email_sent = await _send_support_email_smtp(
         ticket_id=ticket_id,
@@ -3227,18 +4456,19 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
                 lang,
                 feedback_body,
             )
-        await _insert_support_ticket_record(
-            ticket_id=ticket_id,
-            telegram_id=telegram_id,
-            username=username,
-            lang=lang,
-            category="help_feedback",
-            message_text=feedback_body,
-            english_translation=english_translation,
-            email_dispatched=email_sent,
-        )
     except Exception as exc:
-        logger.warning("Support feedback/ticket DB insert notice (%s): %s", ticket_id, exc)
+        logger.error("Failed inserting support_feedback for ticket %s: %s", ticket_id, exc)
+
+    await _insert_support_ticket_record(
+        ticket_id=ticket_id,
+        telegram_id=telegram_id,
+        username=username,
+        lang=lang,
+        category="help_feedback",
+        message_text=feedback_body,
+        english_translation=english_translation,
+        email_dispatched=email_sent,
+    )
 
     admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
     forward_failed_reason: Optional[str] = None
@@ -3250,22 +4480,23 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
             translation_section = (
                 f"\n🌐 <b>English Translation:</b>\n{english_translation}"
-                if lang != "en" and english_translation
+                if _is_meaningful_translation(feedback_body, english_translation, "en")
                 else ""
             )
             await context.bot.send_message(
                 chat_id=admin_chat_id,
                 text=(
-                    f"📩 <b>AURA Help &amp; Feedback</b>\n"
+                    f"📩 <b>AURA Help & Feedback</b>\n"
                     f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n"
                     f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
                     f"• <b>Lang:</b> {lang_eng_name} ({lang})\n"
                     f"• <b>Email Alert:</b> {'Sent ✅' if email_sent else 'Skipped'}\n\n"
                     f"<b>Original Message:</b>\n{feedback_body}"
                     f"{translation_section}\n\n"
-                    f"<i>Reply to this message or use /reply {ticket_id} &lt;message&gt;</i>"
+                    f"<i>Use buttons below, reply to this message, or use /reply {ticket_id} &lt;message&gt;</i>"
                 ),
                 parse_mode=ParseMode.HTML,
+                reply_markup=_build_admin_support_keyboard(ticket_id, telegram_id),
             )
             logger.info("Admin support DM forwarded to chat_id=%s for ticket=%s", admin_chat_id, ticket_id)
         except Exception as exc:
@@ -3301,169 +4532,6 @@ def _extract_ticket_and_uid_from_admin_reply(update: Update) -> tuple[Optional[s
     tkt = tkt_match.group(1).upper() if tkt_match else None
     uid = int(uid_match.group(1)) if uid_match else None
     return tkt, uid
-
-
-async def _deliver_bilingual_support_reply(
-    bot,
-    target_uid: int,
-    english_reply: str,
-    preferred_lang: Optional[str] = None,
-    ticket_id: Optional[str] = None,
-) -> tuple[bool, str, str]:
-    db_lang, _ = await _get_user_lang_and_row(target_uid, preferred_lang or "en")
-    user_lang = (preferred_lang or db_lang or "en").split("-")[0].lower()
-    if user_lang not in LANGUAGES:
-        user_lang = "en"
-
-    if user_lang != "en":
-        localized_reply = await translate_text_resilient(english_reply, "en", user_lang)
-        if localized_reply and localized_reply.strip() != english_reply.strip():
-            # Regional language first, followed by English
-            body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
-        else:
-            body = english_reply
-    else:
-        body = english_reply
-
-    footer = f"\n\n<i>Ticket: <code>{ticket_id}</code></i>" if ticket_id else ""
-    try:
-        await bot.send_message(
-            chat_id=target_uid,
-            text=f"💬 <b>AURA Support Reply:</b>\n{body}{footer}",
-            parse_mode=ParseMode.HTML,
-        )
-        return True, user_lang, ""
-    except Exception as exc:
-        return False, user_lang, str(exc)
-
-
-async def admin_reply_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
-    actual_chat_id = update.effective_chat.id if update.effective_chat else None
-    if admin_chat_id is None:
-        logger.warning("ADMIN_SUPPORT_CHAT_ID misconfigured (%s) when /reply called in chat=%s", admin_err, actual_chat_id)
-        if update.message:
-            await update.message.reply_text(f"⚠️ Support chat misconfigured: {admin_err}")
-        return
-    if actual_chat_id != admin_chat_id:
-        logger.warning(
-            "ADMIN_SUPPORT_CHAT_ID mismatch: configured=%s actual=%s",
-            admin_chat_id,
-            actual_chat_id,
-        )
-        if update.message:
-            await update.message.reply_text(
-                f"⚠️ Unauthorized support chat ({actual_chat_id}). Expected {admin_chat_id}."
-            )
-        return
-
-    if not context.args or len(context.args) < 2:
-        await update.message.reply_text("Usage: /reply <TKT-YYYYMMDD-XXXX or telegram_id> <message>")
-        return
-
-    first_arg = context.args[0].strip()
-    english_reply = " ".join(context.args[1:]).strip()
-    if not english_reply:
-        await update.message.reply_text("⚠️ Reply message cannot be empty.")
-        return
-
-    resolved_ticket_id: Optional[str] = None
-    resolved_lang: Optional[str] = None
-    target_uid: Optional[int] = None
-
-    if TICKET_ID_PATTERN.match(first_arg):
-        resolved_ticket_id = first_arg.upper()
-        try:
-            tkt_row = await _lookup_ticket_in_db(resolved_ticket_id)
-        except Exception as exc:
-            logger.warning("Ticket DB lookup failed for %s: %s", resolved_ticket_id, exc)
-            tkt_row = None
-        if not tkt_row:
-            await update.message.reply_text(f"⚠️ Ticket <code>{resolved_ticket_id}</code> not found in database.", parse_mode=ParseMode.HTML)
-            return
-        target_uid = int(tkt_row["telegram_id"])
-        resolved_lang = tkt_row.get("preferred_language") or "en"
-    else:
-        try:
-            target_uid = int(first_arg)
-        except ValueError:
-            await update.message.reply_text("⚠️ Invalid ticket ID or telegram_id.")
-            return
-
-    ok, user_lang, err = await _deliver_bilingual_support_reply(
-        context.bot,
-        target_uid,
-        english_reply,
-        preferred_lang=resolved_lang,
-        ticket_id=resolved_ticket_id,
-    )
-    if ok:
-        try:
-            await _mark_ticket_replied_in_db(resolved_ticket_id, target_uid)
-        except Exception as exc:
-            logger.warning("Failed marking ticket replied (%s): %s", resolved_ticket_id, exc)
-        label = resolved_ticket_id or str(target_uid)
-        await update.message.reply_text(f"✅ Sent to {label} ({user_lang}).")
-    else:
-        await update.message.reply_text(f"⚠️ Failed to send to {resolved_ticket_id or target_uid}: {err}")
-
-
-async def admin_reply_to_forwarded_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
-    actual_chat_id = update.effective_chat.id if update.effective_chat else None
-    if admin_chat_id is None or not update.message:
-        return
-    if actual_chat_id != admin_chat_id:
-        logger.warning(
-            "ADMIN_SUPPORT_CHAT_ID mismatch on forwarded reply: configured=%s actual=%s",
-            admin_chat_id,
-            actual_chat_id,
-        )
-        return
-    if not update.message.reply_to_message:
-        return
-
-    english_reply = (update.message.text or "").strip()
-    if not english_reply:
-        await update.message.reply_text("⚠️ Please type a non-empty text reply when replying to a support ticket.")
-        return
-
-    extracted_tkt, extracted_uid = _extract_ticket_and_uid_from_admin_reply(update)
-    resolved_lang: Optional[str] = None
-    target_uid: Optional[int] = extracted_uid
-
-    if extracted_tkt:
-        try:
-            tkt_row = await _lookup_ticket_in_db(extracted_tkt)
-            if tkt_row:
-                target_uid = int(tkt_row["telegram_id"])
-                resolved_lang = tkt_row.get("preferred_language") or "en"
-        except Exception as exc:
-            logger.warning("Ticket lookup on forwarded reply (%s): %s", extracted_tkt, exc)
-
-    if not target_uid:
-        await update.message.reply_text(
-            "⚠️ Could not find a valid Ticket ID or User ID on the replied message. "
-            "Reply directly to a forwarded 'AURA Help & Feedback' message or use /reply TKT-YYYYMMDD-XXXX <message>."
-        )
-        return
-
-    ok, user_lang, err = await _deliver_bilingual_support_reply(
-        context.bot,
-        target_uid,
-        english_reply,
-        preferred_lang=resolved_lang,
-        ticket_id=extracted_tkt,
-    )
-    if ok:
-        try:
-            await _mark_ticket_replied_in_db(extracted_tkt, target_uid)
-        except Exception as exc:
-            logger.warning("Failed marking ticket replied on forwarded message (%s): %s", extracted_tkt, exc)
-        label = extracted_tkt or str(target_uid)
-        await update.message.reply_text(f"✅ Delivered reply to {label} ({user_lang}).")
-    else:
-        await update.message.reply_text(f"⚠️ Failed to deliver reply to {extracted_tkt or target_uid}: {err}")
 
 
 async def open_dpdpa_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -3620,7 +4688,7 @@ async def finish_edit_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     admin_chat_id, _ = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
     if admin_chat_id is not None and update.effective_chat.id == admin_chat_id:
-        if update.message and update.message.reply_to_message:
+        if update.message and (update.message.reply_to_message or admin_chat_id in ADMIN_AWAITING_REPLY_CONTEXT):
             await admin_reply_to_forwarded_message(update, context)
         return ConversationHandler.END
 
@@ -3819,10 +4887,8 @@ async def back_navigation_callback(update: Update, context: ContextTypes.DEFAULT
 
 # ---------------------------------------------------------------------------
 # Instant Sample Card, Rating, Translate & Erasure
-# (Daily 04:30 AM IST delivery is owned exclusively by build_daily_cache.py
-# + broadcast_daily.py)
 # ---------------------------------------------------------------------------
-def _build_card_message_from_cache(
+async def _build_card_message_from_cache(
     cache: dict,
     lang: str,
     rasi: str,
@@ -3830,6 +4896,7 @@ def _build_card_message_from_cache(
     today_ist: date,
     show_gold_silver: bool = True,
     show_weather: bool = True,
+    raw_locality: Optional[str] = None,
 ) -> str:
     wow = get_wow_label(lang)
     quote = get_quote_label(lang)
@@ -3838,10 +4905,16 @@ def _build_card_message_from_cache(
 
     deity_block = resolve_deity_day_blessing(cache, lang, today_ist)
 
-    rasi_dict = cache.get(("RASI", rasi)) or {}
+    rasi_dict = cache.get(("RASI", rasi)) or cache.get(("RASI", "mesham")) or {}
     raw_wow = rasi_dict.get(lang) or defaults["wow"]
     wow_block = raw_wow.replace("🌟 <b>Rasi Guidance:</b>", f"✨ <b>{wow}:</b>")
     symbol_header = get_rasi_symbol_header(rasi, lang)
+    wow_lines = wow_block.splitlines()
+    for idx, line in enumerate(wow_lines):
+        if line.lstrip().startswith("•"):
+            wow_lines[idx] = f"• <b>{symbol_header}:</b>"
+            break
+    wow_block = "\n".join(wow_lines)
     wow_block = re.sub(
         r"•\s*<b>[^<]*?(?:Positives Today|நற்பலன்கள்|सकारात्मक संकेत|శుభ ఫలితాలు|ಸಕಾರಾತ್ಮಕ ಅಂಶಗಳು|അനുകൂല ഫലങ്ങൾ)[^<]*?</b>",
         f"• <b>{symbol_header}:</b>",
@@ -3850,24 +4923,49 @@ def _build_card_message_from_cache(
 
     ausp_dict = cache.get(("AUSPICIOUS", city)) or cache.get(("AUSPICIOUS", "chennai")) or {}
     raw_ausp = ausp_dict.get(lang) or defaults["ausp"]
-    ausp_block = raw_ausp.replace("⏳ <b>Auspicious Timing", "⏰ <b>Auspicious Timing")
+    ausp_block = raw_ausp.replace("⏳ <b>Auspicious Window:</b>", "⏰ <b>Auspicious Timing [Plan Your Decisions]:</b>")
 
-    gold_dict = cache.get(("GOLD_INR", "INDIA")) or {}
-    gold_block = gold_dict.get(lang) or defaults["gold"].format(date=today_ist.strftime("%d %b %Y"))
+    loc_for_display = raw_locality or city
+    gold_block: Optional[str] = None
+    if show_gold_silver:
+        bullion_region = resolve_bullion_region(loc_for_display)
+        gold_dict = (
+            cache.get(("GOLD", bullion_region))
+            or cache.get(("GOLD", "TAMIL_NADU"))
+            or cache.get(("GOLD", city))
+            or cache.get(("GOLD", "chennai"))
+            or {}
+        )
+        gold_block = _format_localized_gold_block(gold_dict, loc_for_display, lang, today_ist)
 
-    weather_dict = cache.get(("WEATHER", city)) or cache.get(("WEATHER", "chennai")) or {}
-    weather_block = weather_dict.get(lang) or defaults["weather"]
+    weather_block: Optional[str] = None
+    if show_weather:
+        live_weather = await fetch_live_locality_weather(loc_for_display, lang)
+        if live_weather:
+            weather_block = live_weather
+        else:
+            loc_key = normalize_locality_key(loc_for_display)
+            weather_dict = (
+                cache.get(("WEATHER", loc_key))
+                or cache.get(("WEATHER", city))
+                or cache.get(("WEATHER", "chennai"))
+                or {}
+            )
+            w_val = weather_dict.get(lang)
+            loc_label = await render_localized_locality(loc_for_display, lang)
+            if w_val:
+                weather_block = re.sub(r"\[[^\]]+\]", f"[{loc_label}]", w_val, count=1)
+            else:
+                weather_block = defaults["weather"].replace("🌦 <b>Weather", f"🌦 <b>Weather [{loc_label}]")
 
     quote_dict = cache.get(("QUOTE", "TODAY")) or {}
     raw_quote = quote_dict.get(lang) or defaults["quote"]
-    quote_block = raw_quote.replace(f"✨ <b>{wow}:</b>", f"🌟 <b>{quote}:</b>").replace(
-        "✨ <b>WoW [Words of Wisdom]:</b>", f"🌟 <b>{quote}:</b>"
-    )
+    quote_block = raw_quote.replace("🪷 <b>Divine Quote:</b>", f"🌟 <b>{quote}:</b>")
 
     sections = [deity_block, wow_block, ausp_block]
-    if show_gold_silver:
+    if gold_block:
         sections.append(gold_block)
-    if show_weather:
+    if weather_block:
         sections.append(weather_block)
     sections.append(quote_block)
 
@@ -3878,14 +4976,12 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
     query = update.callback_query
     if query:
         await query.answer()
-    context.user_data.pop("editing_field", None)
-    context.user_data.pop("awaiting_feedback", None)
-    context.user_data["profile_dirty"] = False
     context.user_data["pre_card_mode"] = False
     context.user_data.pop("confirm_msg_id", None)
     context.user_data.pop("profile_panel_msg_id", None)
 
-    telegram_id = update.effective_user.id
+    user = query.from_user if query else update.effective_user
+    telegram_id = user.id
     today_ist = datetime.now(IST).date()
 
     sub = {}
@@ -3901,22 +4997,21 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
             )
             if not rows:
                 rows = await conn.fetch(
-                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 30;"
+                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache ORDER BY edition_date DESC LIMIT 60;"
                 )
     except Exception as exc:
-        logger.warning("Cache/DB lookup fallback in send_sample_card_callback: %s", exc)
+        logger.warning("Sample card DB/cache fallback: %s", exc)
 
     lang = sub.get("preferred_language") or context.user_data.get("lang") or "en"
-    rasi = (sub.get("rasi") or "mesham").lower()
+    rasi = (sub.get("rasi") or context.user_data.get("rasi") or "mesham").lower()
     raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
+    loc_val = await render_localized_locality(raw_loc, lang)
+    context.user_data["localized_locality"] = loc_val
     city = normalize_city_key(raw_loc)
     show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
-    context.user_data["lang"] = lang
-    context.user_data["rasi"] = rasi
-    context.user_data["locality"] = raw_loc
-
     cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
-    message_text = _build_card_message_from_cache(
+
+    message_text = await _build_card_message_from_cache(
         cache,
         lang,
         rasi,
@@ -3924,195 +5019,223 @@ async def send_sample_card_callback(update: Update, context: ContextTypes.DEFAUL
         today_ist,
         show_gold_silver=show_gold,
         show_weather=show_weather,
+        raw_locality=raw_loc,
     )
-
-    await send_card_with_deity_image(
-        update,
-        context,
-        message_text,
-        reply_markup=build_daily_action_keyboard(telegram_id, lang, str(today_ist)),
-        target_date=today_ist,
-    )
+    kb = build_daily_action_keyboard(telegram_id, lang, str(today_ist))
+    await send_card_with_deity_image(update, context, message_text, kb, target_date=today_ist)
 
 
-async def rating_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def translate_card_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if not query or not query.data:
         return
     await query.answer()
-    try:
-        parts = query.data.split(":", 2)
-        if len(parts) != 3:
-            return
-        _, edition_date_str, score_str = parts
-        score = int(score_str)
-        edition_date = date.fromisoformat(edition_date_str)
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            await conn.execute(
-                """
-                INSERT INTO message_ratings (telegram_id, edition_date, rating)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (telegram_id, edition_date)
-                DO UPDATE SET rating = EXCLUDED.rating;
-                """,
-                update.effective_user.id,
-                edition_date,
-                score,
-            )
-    except Exception as exc:
-        logger.warning("Rating save skipped: %s", exc)
 
+    parts = query.data.split(":")
+    target_lang = parts[1] if len(parts) > 1 else "en"
+    edition_str = parts[2] if len(parts) > 2 else str(datetime.now(IST).date())
+    telegram_id = query.from_user.id
 
-async def translate_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    if not query or not query.data or not query.message:
-        return
-    await query.answer()
-    try:
-        _, _, edition_date_str = query.data.split(":")
-        edition_date = date.fromisoformat(edition_date_str)
-    except Exception:
-        edition_date = datetime.now(IST).date()
-
-    telegram_id = update.effective_user.id
-
-    sub = {}
-    rows = []
-    try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            row = await conn.fetchrow("SELECT * FROM subscribers WHERE telegram_id = $1;", telegram_id)
-            sub = record_to_dict(row)
-            rows = await conn.fetch(
-                "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
-                edition_date,
-            )
-    except Exception as exc:
-        logger.warning("Translate lookup fallback: %s", exc)
-
-    rasi = (sub.get("rasi") or "mesham").lower()
-    raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
-    city = normalize_city_key(raw_loc)
-    show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
-    cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
-
-    en_text = _build_card_message_from_cache(
-        cache,
-        "en",
-        rasi,
-        city,
-        edition_date,
-        show_gold_silver=show_gold,
-        show_weather=show_weather,
-    )
-    close_kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(bold_btn("❌ Close Translation"), callback_data="close_translation")]]
-    )
-    await query.message.reply_text(en_text, parse_mode=ParseMode.HTML, reply_markup=close_kb)
-
-
-async def close_translation_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    query = update.callback_query
-    if not query:
-        return
-    await query.answer()
-    if query.message:
+    if target_lang == "restore":
+        lang, sub = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
+        rasi = (sub.get("rasi") or context.user_data.get("rasi") or "mesham").lower()
+        raw_loc = sub.get("locality") or sub.get("city") or context.user_data.get("locality") or "chennai"
+        city = normalize_city_key(raw_loc)
+        show_gold, show_weather = _resolve_gold_weather_flags(sub, context)
         try:
-            await query.message.delete()
+            ed_date = datetime.strptime(edition_str, "%Y-%m-%d").date()
         except Exception:
-            pass
+            ed_date = datetime.now(IST).date()
+        rows = []
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(
+                    "SELECT bucket_type, bucket_key, payload FROM daily_shared_cache WHERE edition_date = $1;",
+                    ed_date,
+                )
+        except Exception:
+            rows = []
+        cache = {(r["bucket_type"], r["bucket_key"]): parse_payload_dict(r["payload"]) for r in rows}
+        restored_text = await _build_card_message_from_cache(
+            cache,
+            lang,
+            rasi,
+            city,
+            ed_date,
+            show_gold_silver=show_gold,
+            show_weather=show_weather,
+            raw_locality=raw_loc,
+        )
+        restored_kb = build_daily_action_keyboard(telegram_id, lang, edition_str)
+        if query.message and getattr(query.message, "caption", None):
+            try:
+                await query.message.edit_caption(
+                    caption=restored_text[:1024],
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=restored_kb,
+                )
+                return
+            except BadRequest:
+                pass
+        if query.message and getattr(query.message, "text", None):
+            try:
+                await query.message.edit_text(
+                    text=restored_text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=restored_kb,
+                )
+                return
+            except BadRequest:
+                pass
+        await context.bot.send_message(
+            chat_id=query.message.chat_id,
+            text=restored_text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=restored_kb,
+        )
+        return
+
+    src_html = ""
+    if query.message:
+        src_html = query.message.caption_html or query.message.text_html or query.message.caption or query.message.text or ""
+
+    plain_src = re.sub(r"<[^>]+>", "", src_html).strip()
+    translated_plain = await translate_text_resilient(
+        plain_src, "auto", target_lang, allow_phonetic_fallback=False
+    )
+
+    c = copy_for(target_lang)
+    close_kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton(bold_btn(c["btn_close_translation"]), callback_data=f"translate:restore:{edition_str}")]]
+    )
+
+    if query.message and getattr(query.message, "caption", None):
+        caption_body = f"🌐 <b>English Translation</b>\n\n{translated_plain}"[:1024]
+        try:
+            await query.message.edit_caption(
+                caption=caption_body,
+                parse_mode=ParseMode.HTML,
+                reply_markup=close_kb,
+            )
+            return
+        except BadRequest as exc:
+            logger.debug("edit_caption translation fallback: %s", exc)
+
+    if query.message and getattr(query.message, "text", None):
+        try:
+            await query.message.edit_text(
+                text=f"🌐 <b>English Translation</b>\n\n{translated_plain}",
+                parse_mode=ParseMode.HTML,
+                reply_markup=close_kb,
+            )
+            return
+        except BadRequest as exc:
+            logger.debug("edit_text translation fallback: %s", exc)
+
+    await context.bot.send_message(
+        chat_id=query.message.chat_id,
+        text=f"🌐 <b>English Translation</b>\n\n{translated_plain}",
+        parse_mode=ParseMode.HTML,
+        reply_markup=close_kb,
+    )
+
+
+async def _erase_subscriber_records(telegram_id: int) -> None:
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("DELETE FROM daily_deliveries WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM message_ratings WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM support_ticket_replies WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM admin_support_drafts WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM support_tickets WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM support_feedback WHERE telegram_id = $1;", telegram_id)
+            await conn.execute("DELETE FROM subscribers WHERE telegram_id = $1;", telegram_id)
+    except Exception as exc:
+        logger.error("DPDPA erasure error for uid=%s: %s", telegram_id, exc)
 
 
 async def delete_data_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     telegram_id = update.effective_user.id
     lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
-    try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            await conn.execute("DELETE FROM subscribers WHERE telegram_id = $1;", telegram_id)
-            await conn.execute("DELETE FROM support_feedback WHERE telegram_id = $1;", telegram_id)
-            try:
-                await conn.execute("DELETE FROM support_tickets WHERE telegram_id = $1;", telegram_id)
-                await conn.execute("DELETE FROM message_ratings WHERE telegram_id = $1;", telegram_id)
-                await conn.execute("DELETE FROM daily_deliveries WHERE telegram_id = $1;", telegram_id)
-            except Exception:
-                pass
-    except Exception as exc:
-        logger.warning("Delete data command DB error: %s", exc)
-
-    context.user_data.clear()
     c = copy_for(lang)
     hdr = get_card_header(lang)
+
+    await _erase_subscriber_records(telegram_id)
+    context.user_data.clear()
     await update.message.reply_text(f"{hdr}{c['erased_msg']}", parse_mode=ParseMode.HTML)
 
 
 async def delete_data_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
-    if not query:
-        return
-    await query.answer()
-    telegram_id = query.from_user.id
+    if query:
+        await query.answer()
+    telegram_id = query.from_user.id if query else update.effective_user.id
     lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
-    try:
-        pool = await get_db_pool()
-        async with pool.acquire() as conn:
-            await conn.execute("DELETE FROM subscribers WHERE telegram_id = $1;", telegram_id)
-            await conn.execute("DELETE FROM support_feedback WHERE telegram_id = $1;", telegram_id)
-            try:
-                await conn.execute("DELETE FROM support_tickets WHERE telegram_id = $1;", telegram_id)
-                await conn.execute("DELETE FROM message_ratings WHERE telegram_id = $1;", telegram_id)
-                await conn.execute("DELETE FROM daily_deliveries WHERE telegram_id = $1;", telegram_id)
-            except Exception:
-                pass
-    except Exception as exc:
-        logger.warning("Delete data callback DB error: %s", exc)
-
-    context.user_data.clear()
     c = copy_for(lang)
     hdr = get_card_header(lang)
-    await safe_edit_or_reply(update, context, f"{hdr}{c['erased_msg']}")
+
+    await _erase_subscriber_records(telegram_id)
+    context.user_data.clear()
+    await safe_edit_or_reply(update, context, f"{hdr}{c['erased_msg']}", reply_markup=None)
 
 
 # ---------------------------------------------------------------------------
-# Health Check & Polling Runner (Render — Dedicated to Live Chat & Cards)
+# Health HTTP Server (Render / Cloud Keepalive)
 # ---------------------------------------------------------------------------
-async def health_handler(request: web.Request) -> web.Response:
-    return web.json_response({"status": "ok", "service": "aura-telegram-bot"})
+async def _health_handler(request: web.Request) -> web.Response:
+    return web.Response(text="OK", status=200)
 
 
-async def post_init(application: Application) -> None:
+async def start_health_server() -> web.AppRunner:
+    app = web.Application()
+    app.router.add_get("/", _health_handler)
+    app.router.add_get("/health", _health_handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    logger.info("Health HTTP server listening on 0.0.0.0:%s", PORT)
+    return runner
+
+
+# ---------------------------------------------------------------------------
+# Application Builder & Runner
+# ---------------------------------------------------------------------------
+async def _post_init(application: Application) -> None:
     await ensure_subscribers_schema()
-    admin_chat_id, admin_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
-    if admin_err:
-        logger.warning("Support forwarding configuration notice: %s", admin_err)
-    else:
-        logger.info("Support forwarding configured for ADMIN_SUPPORT_CHAT_ID=%s", admin_chat_id)
-    logger.info(
-        "Render bot initialized for live chat, UI panels & instant cards "
-        "(04:30 AM IST morning broadcast owned by build_daily_cache.py + broadcast_daily.py)."
-    )
+
+
+async def _post_shutdown(application: Application) -> None:
+    global DB_POOL
+    if DB_POOL and not DB_POOL._closed:
+        await DB_POOL.close()
+        DB_POOL = None
 
 
 def build_application() -> Application:
     app = (
         ApplicationBuilder()
         .token(BOT_TOKEN)
-        .read_timeout(90)
-        .write_timeout(90)
-        .connect_timeout(30)
-        .post_init(post_init)
+        .post_init(_post_init)
+        .post_shutdown(_post_shutdown)
         .build()
     )
 
-    # Diagnostic update trace in group=-2 so every incoming callback/message is logged first
-    app.add_handler(TypeHandler(Update, log_incoming_update_trace), group=-2)
+    # Diagnostic trace in group -1 so it never blocks or intercepts any handler
+    app.add_handler(TypeHandler(Update, log_incoming_update_trace), group=-1)
 
-    conv = ConversationHandler(
-        entry_points=[CommandHandler("start", start_onboarding)],
+    conv_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("start", start_onboarding),
+            CallbackQueryHandler(start_edit_field, pattern=r"^editfield:"),
+            CallbackQueryHandler(open_help_feedback_panel, pattern=r"^menu:help_feedback$"),
+        ],
         states={
             LANG: [
                 CallbackQueryHandler(set_language_callback, pattern=r"^lang:"),
+                CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"),
             ],
             DOB: [
                 MessageHandler(filters.TEXT & ~filters.COMMAND, set_dob_message),
@@ -4138,60 +5261,47 @@ def build_application() -> Application:
         },
         fallbacks=[
             CommandHandler("start", start_onboarding),
+            CommandHandler("delete_data", delete_data_command),
             CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"),
         ],
-        per_message=False,
+        allow_reentry=True,
     )
 
-    # Priority group=-1 ensures panel/action buttons always respond even mid-conversation
-    app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^(panel|menu):(profile|settings)$"), group=-1)
-    app.add_handler(CallbackQueryHandler(open_gold_weather_panel, pattern=r"^panel:gold_weather$"), group=-1)
-    app.add_handler(CallbackQueryHandler(toggle_gold_weather_callback, pattern=r"^toggle_gw:(gold|weather)$"), group=-1)
-    app.add_handler(CallbackQueryHandler(open_other_services_panel, pattern=r"^menu:other_services$"), group=-1)
-    app.add_handler(CallbackQueryHandler(open_help_feedback_panel, pattern=r"^menu:help_feedback$"), group=-1)
-    app.add_handler(CallbackQueryHandler(open_dpdpa_panel, pattern=r"^panel:dpdpa$"), group=-1)
-    app.add_handler(CallbackQueryHandler(confirm_delete_callback, pattern=r"^action:confirm_delete$"), group=-1)
-    app.add_handler(CallbackQueryHandler(delete_data_callback, pattern=r"^action:delete_data$"), group=-1)
-    app.add_handler(CallbackQueryHandler(send_sample_card_callback, pattern=r"^send_sample_now$"), group=-1)
-    app.add_handler(CallbackQueryHandler(rating_callback, pattern=r"^rate:"), group=-1)
-    app.add_handler(CallbackQueryHandler(translate_callback, pattern=r"^translate:"), group=-1)
-    app.add_handler(CallbackQueryHandler(close_translation_callback, pattern=r"^close_translation$"), group=-1)
+    app.add_handler(conv_handler)
 
-    # Primary conversation & fallback handlers in group=0
-    app.add_handler(conv, group=0)
-    app.add_handler(CommandHandler("reply", admin_reply_command), group=0)
+    # Admin two-way support command, inline support callbacks & reply/guided handler
+    app.add_handler(CommandHandler("reply", admin_reply_command))
     app.add_handler(
-        MessageHandler(filters.REPLY & filters.TEXT & ~filters.COMMAND, admin_reply_to_forwarded_message),
-        group=0,
+        CallbackQueryHandler(
+            admin_support_action_callback,
+            pattern=r"^sup_(tr|rp|ok|ed|en):",
+        )
     )
-    app.add_handler(CallbackQueryHandler(start_edit_field, pattern=r"^editfield:"), group=0)
-    app.add_handler(CallbackQueryHandler(finish_edit_callback, pattern=r"^editval_(lang|rasi):"), group=0)
-    app.add_handler(CommandHandler("delete_data", delete_data_command), group=0)
-    app.add_handler(CommandHandler("stop", delete_data_command), group=0)
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_free_text_input), group=0)
-    app.add_handler(CallbackQueryHandler(set_language_callback, pattern=r"^lang:"), group=0)
-    app.add_handler(CallbackQueryHandler(set_rasi_callback, pattern=r"^rasi:"), group=0)
-    app.add_handler(CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"), group=0)
+
+    # Standalone panel / card / action callbacks outside active conversation
+    app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^panel:(profile|settings)$"))
+    app.add_handler(CallbackQueryHandler(open_gold_weather_panel, pattern=r"^panel:gold_weather$"))
+    app.add_handler(CallbackQueryHandler(toggle_gold_weather_callback, pattern=r"^toggle_gw:(gold|weather)$"))
+    app.add_handler(CallbackQueryHandler(open_other_services_panel, pattern=r"^menu:other_services$"))
+    app.add_handler(CallbackQueryHandler(open_help_feedback_panel, pattern=r"^menu:help_feedback$"))
+    app.add_handler(CallbackQueryHandler(open_dpdpa_panel, pattern=r"^panel:dpdpa$"))
+    app.add_handler(CallbackQueryHandler(confirm_delete_callback, pattern=r"^action:confirm_delete$"))
+    app.add_handler(CallbackQueryHandler(delete_data_callback, pattern=r"^action:delete_data$"))
+    app.add_handler(CallbackQueryHandler(send_sample_card_callback, pattern=r"^send_sample_now$"))
+    app.add_handler(CallbackQueryHandler(translate_card_callback, pattern=r"^translate:"))
+    app.add_handler(CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"))
+
+    app.add_handler(CommandHandler("delete_data", delete_data_command))
+
+    # Admin reply to forwarded message / free-text handler outside conversation state
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_free_text_input))
+
     return app
 
 
-async def main() -> None:
-    application = build_application()
-    await application.initialize()
-    await application.bot.delete_webhook(drop_pending_updates=True)
-    await application.start()
-    await application.updater.start_polling(
-        drop_pending_updates=True,
-        allowed_updates=Update.ALL_TYPES,
-    )
-
-    web_app = web.Application()
-    web_app.router.add_get("/health", health_handler)
-    runner = web.AppRunner(web_app)
-    await runner.setup()
-    site = web.TCPSite(runner, "0.0.0.0", PORT)
-    await site.start()
-    logger.info("AURA bot polling + health server active on port %s", PORT)
+async def _run_async() -> None:
+    health_runner = await start_health_server()
+    app = build_application()
 
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -4201,29 +5311,26 @@ async def main() -> None:
         except NotImplementedError:
             pass
 
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling(drop_pending_updates=True)
+    logger.info("AURA Telegram bot polling started.")
+
     try:
         await stop_event.wait()
     finally:
-        logger.info("Shutting down AURA bot cleanly...")
-        try:
-            if application.updater and application.updater.running:
-                await application.updater.stop()
-        except Exception as exc:
-            logger.warning("Updater stop notice: %s", exc)
-        try:
-            if application.running:
-                await application.stop()
-                await application.shutdown()
-        except Exception as exc:
-            logger.warning("Application shutdown notice: %s", exc)
-        try:
-            await runner.cleanup()
-        except Exception as exc:
-            logger.warning("Web runner cleanup notice: %s", exc)
-        if DB_POOL and not DB_POOL._closed:
-            await DB_POOL.close()
-        logger.info("AURA bot shutdown complete.")
+        logger.info("Shutting down AURA bot...")
+        if app.updater and app.updater.running:
+            await app.updater.stop()
+        if app.running:
+            await app.stop()
+        await app.shutdown()
+        await health_runner.cleanup()
+
+
+def main() -> None:
+    asyncio.run(_run_async())
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
