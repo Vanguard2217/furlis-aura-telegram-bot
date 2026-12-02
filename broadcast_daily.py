@@ -1320,6 +1320,14 @@ async def main() -> None:
             for r in cache_rows
         }
         deity_payload = resolve_same_day_deity_payload(cache, cache_source_date, today_ist)
+        if used_fallback_cache:
+            logger.warning(
+                "Using fallback cache date %s (%s) while edition_date is %s (%s).",
+                cache_source_date,
+                deity_payload.get("weekday_code"),
+                edition_str,
+                WEEKDAY_CODES[today_ist.weekday()],
+            )
         gold_by_region = {
             b_key: payload
             for (b_type, b_key), payload in cache.items()
