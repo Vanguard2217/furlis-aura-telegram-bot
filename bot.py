@@ -2583,7 +2583,7 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
         await context.bot.send_message(
             chat_id=admin_chat_id,
             text=(
-                f"✍️ <b>Enter Reply for Ticket <code>{tkt_id}</code></b> (User <code>{target_uid}</code> • Lang: <b>{user_lang}</b>)\n"
+                f"✍️ <b>Enter Reply for Ticket <code>{tkt_id}</code></b> (User <code>{target_uid}</code> • Lang: <b>{user_lang}</b>)\n\n"
                 "Type your reply message in English next:"
             ),
             parse_mode=ParseMode.HTML,
@@ -2719,7 +2719,7 @@ async def _stage_guided_reply_preview(
     lang_label = LANG_NAMES_ENGLISH.get(user_lang, user_lang)
     tkt_line = f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n" if ticket_id else ""
     preview_text = (
-        f"📋 <b>Reply Preview</b>\n"
+        f"📋 <b>Reply Preview</b>\n\n"
         f"{tkt_line}"
         f"• <b>User ID:</b> <code>{target_uid}</code> ({lang_label})\n\n"
         f"<b>Original English:</b>\n{english_reply}\n\n"
@@ -4486,7 +4486,7 @@ async def save_help_feedback_message(update: Update, context: ContextTypes.DEFAU
             await context.bot.send_message(
                 chat_id=admin_chat_id,
                 text=(
-                    f"📩 <b>AURA Help & Feedback</b>\n"
+                    f"📩 <b>AURA Help & Feedback</b>\n\n"
                     f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n"
                     f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
                     f"• <b>Lang:</b> {lang_eng_name} ({lang})\n"
