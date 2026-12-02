@@ -2365,6 +2365,12 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
                     session, "Rasi_Deity_Templates", semaphore=http_semaphore
                 )
                 deity_payload = await select_today_deity(template_rows, today_ist)
+                deity_payload = {
+                    **deity_payload,
+                    "weekday_code": today_weekday_code,
+                    "weekday": str(today_ist.weekday()),
+                    "day": today_weekday_code.lower(),
+                }
                 quote_payload = await select_today_scripture(
                     session, today_ist, semaphore=http_semaphore
                 )
