@@ -2272,7 +2272,8 @@ async def ensure_daily_shared_cache_schema(conn: asyncpg.Connection) -> None:
         """
     )
 
-
+def _quote_ident(ident: str) -> str:
+    return '"' + ident.replace('"', '""') + '"'
 async def fetch_active_subscriber_locations(
     conn: asyncpg.Connection,
 ) -> Tuple[Set[str], Dict[str, str]]:
@@ -2304,9 +2305,9 @@ async def fetch_active_subscriber_locations(
     }
     select_parts: List[str] = []
     if "locality" in sub_cols:
-        select_parts.append(asyncpg.quote_ident("locality"))
+        select_parts.append(_quote_ident("locality"))
     if "city" in sub_cols:
-        select_parts.append(asyncpg.quote_ident("city"))
+        select_parts.append(_quote_ident("city"))
     if not select_parts:
         return city_keys, locality_map
 
