@@ -1,12 +1,12 @@
-import os
-import re
+import asyncio
 import csv
 import io
 import json
-import time
-import asyncio
 import logging
-from datetime import datetime, date, timezone, timedelta
+import os
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import aiohttp
@@ -18,7 +18,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger("build_daily_cache")
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+
+def _get_database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("DATABASE_URL environment variable is required.")
+    return url
+
+
 GOOGLE_SHEET_CSV_BASE_URL = os.environ.get("GOOGLE_SHEET_CSV_BASE_URL", "").strip()
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -26,7 +33,7 @@ EPOCH_ANCHOR_DATE = date(2026, 11, 25)
 
 LANGS = ["en", "ta", "hi", "te", "kn", "ml"]
 
-_TRANSLATION_CACHE: Dict[tuple[str, str, str], str] = {}
+_TRANSLATION_CACHE: Dict[Tuple[str, str, str], str] = {}
 
 CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "chennai": "chennai",
@@ -497,7 +504,7 @@ CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
 }
 
-STREET_ABBREV_EXPANSIONS: list[tuple[re.Pattern[str], str]] = [
+STREET_ABBREV_EXPANSIONS: List[Tuple[re.Pattern[str], str]] = [
     (re.compile(r"\brd\.?\b", re.IGNORECASE), "Road"),
     (re.compile(r"\bst\.?\b", re.IGNORECASE), "Street"),
     (re.compile(r"\bave\.?\b", re.IGNORECASE), "Avenue"),
@@ -727,7 +734,11 @@ async def _fetch_mymemory(
 
 
 async def translate_text_resilient(
-    text: str, source_lang: str = "auto", target_lang: str = "en"
+    text: str,
+    source_lang: str = "auto",
+    target_lang: str = "en",
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ) -> str:
     """Multi-provider, exponential-backoff translator covering all 6 languages reliably."""
     raw = (text or "").strip()
@@ -750,7 +761,11 @@ async def translate_text_resilient(
             if not line.strip():
                 translated_lines.append(line)
             else:
-                translated_lines.append(await translate_text_resilient(line, src, tgt))
+                translated_lines.append(
+                    await translate_text_resilient(
+                        line, src, tgt, session=session, semaphore=semaphore
+                    )
+                )
         joined = "\n".join(translated_lines)
         _TRANSLATION_CACHE[cache_key] = joined
         return joined
@@ -763,27 +778,41 @@ async def translate_text_resilient(
         ("mymemory", effective_src, 0.4),
     ]
 
-    async with aiohttp.ClientSession() as session:
+    owns_session = session is None
+    active_session = session or aiohttp.ClientSession()
+    sem = semaphore or asyncio.Semaphore(8)
+
+    try:
         for provider, attempt_src, delay in attempts:
             if delay > 0:
                 await asyncio.sleep(delay)
             try:
-                if provider == "mymemory":
-                    cand = await _fetch_mymemory(session, raw, attempt_src, tgt)
-                else:
-                    cand = await _fetch_google_gtx(session, raw, attempt_src, tgt, client=provider)
+                async with sem:
+                    if provider == "mymemory":
+                        cand = await _fetch_mymemory(active_session, raw, attempt_src, tgt)
+                    else:
+                        cand = await _fetch_google_gtx(
+                            active_session, raw, attempt_src, tgt, client=provider
+                        )
                 if cand and _is_valid_translation(raw, cand, tgt):
                     _TRANSLATION_CACHE[cache_key] = cand
                     return cand
             except Exception as exc:
-                logger.debug("Translation attempt (%s %s->%s) failed: %s", provider, attempt_src, tgt, exc)
+                logger.debug(
+                    "Translation attempt (%s %s->%s) failed: %s",
+                    provider,
+                    attempt_src,
+                    tgt,
+                    exc,
+                )
 
         words = raw.split()
         if 1 <= len(words) <= 5 and tgt != "en":
             word_results: List[str] = []
             for w in words:
                 try:
-                    w_cand = await _fetch_google_gtx(session, w, "en", tgt, client="gtx")
+                    async with sem:
+                        w_cand = await _fetch_google_gtx(active_session, w, "en", tgt, client="gtx")
                     clean_w = (w_cand or "").strip()
                     if clean_w and not _contains_latin_words(clean_w):
                         word_results.append(clean_w)
@@ -795,6 +824,9 @@ async def translate_text_resilient(
             if stitched and _is_valid_translation(raw, stitched, tgt):
                 _TRANSLATION_CACHE[cache_key] = stitched
                 return stitched
+    finally:
+        if owns_session:
+            await active_session.close()
 
     if tgt != "en" and _contains_latin_words(raw):
         translit = _transliterate_latin_to_indic(raw, tgt)
@@ -804,11 +836,28 @@ async def translate_text_resilient(
     return raw
 
 
-async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
-    return await translate_text_resilient(text, source_lang=source_lang, target_lang=target_lang)
+async def translate_text_via_google(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
+    return await translate_text_resilient(
+        text,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        session=session,
+        semaphore=semaphore,
+    )
 
 
-async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
+async def localize_city_label(
+    raw_loc: Optional[str],
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
     tgt = (target_lang or "en").split("-")[0].lower()
     city_key = normalize_city_key(raw_loc)
     if city_key in CITY_DISPLAY_NAMES:
@@ -816,11 +865,18 @@ async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
     canonical_en = extract_canonical_city_name(raw_loc)
     if tgt == "en":
         return canonical_en
-    translated = await translate_text_resilient(canonical_en, "en", tgt)
+    translated = await translate_text_resilient(
+        canonical_en, "en", tgt, session=session, semaphore=semaphore
+    )
     return (translated or canonical_en).strip() or canonical_en
 
 
-async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
+async def localize_locality_label(
+    raw_loc: Optional[str],
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
     """Deterministic + resilient localization for streets/localities/cities across all 6 languages."""
     tgt = (target_lang or "en").split("-")[0].lower()
     if tgt not in LANGS:
@@ -828,7 +884,7 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
     base_val = (raw_loc or "Chennai").strip() or "Chennai"
     parts = [p.strip() for p in base_val.split(",") if p.strip()]
     if not parts:
-        return await localize_city_label(base_val, tgt)
+        return await localize_city_label(base_val, tgt, session=session, semaphore=semaphore)
 
     localized_parts: List[str] = []
     for part in parts:
@@ -839,13 +895,19 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
         curated = (
             CURATED_LOCALITY_TRANSLATIONS.get(norm_raw)
             or CURATED_LOCALITY_TRANSLATIONS.get(norm_exp)
-            or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key and len(parts) == 1 else None)
+            or (
+                CURATED_LOCALITY_TRANSLATIONS.get(alias_key)
+                if alias_key and len(parts) == 1
+                else None
+            )
         )
         if curated:
             localized_parts.append(curated.get(tgt) or curated.get("en") or expanded_part)
         elif tgt == "en":
             if _contains_non_ascii(part):
-                translated_en = await translate_text_resilient(part, "auto", "en")
+                translated_en = await translate_text_resilient(
+                    part, "auto", "en", session=session, semaphore=semaphore
+                )
                 localized_parts.append((translated_en or part).strip() or part)
             else:
                 localized_parts.append(
@@ -853,7 +915,9 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
                 )
         else:
             source_hint = "en" if expanded_part.isascii() else "auto"
-            translated = await translate_text_resilient(expanded_part, source_hint, tgt)
+            translated = await translate_text_resilient(
+                expanded_part, source_hint, tgt, session=session, semaphore=semaphore
+            )
             final_part = (translated or expanded_part).strip() or expanded_part
             if _contains_latin_words(final_part):
                 final_part = _transliterate_latin_to_indic(final_part, tgt)
@@ -1157,14 +1221,14 @@ RASI_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
     "simmam": {"en": "Leo", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"},
     "kanni": {"en": "Virgo", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"},
     "thulam": {"en": "Libra", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
-    "vrischikam": {"en": "Scorpio", "ta": "விருச்சிகம்", "hi": "వృश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
+    "vrischikam": {"en": "Scorpio", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
     "dhanusu": {"en": "Sagittarius", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"},
     "magaram": {"en": "Capricorn", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"},
     "kumbam": {"en": "Aquarius", "ta": "கும்பம்", "hi": "कुंभ", "te": "కుంభం", "kn": "ಕುಂಭ", "ml": "കുംഭം"},
     "meenam": {"en": "Pisces", "ta": "மீனம்", "hi": "मीन", "te": "మీనం", "kn": "ಮೀನ", "ml": "മീനം"},
 }
 
-RASI_SYMBOLS: Dict[str, tuple[str, str]] = {
+RASI_SYMBOLS: Dict[str, Tuple[str, str]] = {
     "mesham": ("🐏", "♈️"),
     "rishabam": ("🐂", "♉️"),
     "mithunam": ("👯", "♊️"),
@@ -1555,7 +1619,7 @@ RASI_SPECIFIC_POINTS: Dict[str, Dict[str, List[str]]] = {
         ],
         "kn": [
             "ಸಹಾನುಭೂತಿಯ ಆಲಿಸುವಿಕೆ ಅರ್ಥಪೂರ್ಣ ಸಂಭಾಷಣೆಗಳಿಗೆ ಶಾಂತಿ ತರುತ್ತದೆ",
-            "ಶಾಂತ ಚಿಂತನೆ ನಿಮ್ಮ ಮುಂದಿನ ಸೃಜನಶೀಲ ಹೆಜ್ಜೆಯನ್ನು ಸ್ಪಷ್ಟಪಡಿಸುತ್ತದೆ",
+            "ಶಾಂತ ಚಿಂತನೆ ನಿಮ್ಮ ಮುಂದಿನ ಸೃಜನಾತ್ಮಕ ಹೆಜ್ಜೆಯನ್ನು ಸ್ಪಷ್ಟಪಡಿಸುತ್ತದೆ",
             "ಸೌಮ್ಯ ತಾಳ್ಮೆ ಪ್ರೇರಣೆಯನ್ನು ಸ್ಥಿರ ಕ್ರಿಯೆಯಾಗಿ ಬದಲಾಯಿಸುತ್ತದೆ",
         ],
         "ml": [
@@ -1669,6 +1733,7 @@ async def geocode_locality_cached(
     conn: asyncpg.Connection,
     session: aiohttp.ClientSession,
     raw_loc: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ) -> Tuple[float, float, Optional[str]]:
     loc_key = normalize_locality_key(raw_loc)
     cached = await conn.fetchrow(
@@ -1683,7 +1748,7 @@ async def geocode_locality_cached(
         return float(cached["latitude"]), float(cached["longitude"]), cached["admin_state"]
 
     parts = [p.strip() for p in (raw_loc or "Chennai").split(",") if p.strip()]
-    queries = []
+    queries: List[str] = []
     if len(parts) >= 2:
         queries.append(f"{parts[0]}, {parts[-1]}, India")
         queries.append(f"{parts[-1]}, India")
@@ -1694,24 +1759,26 @@ async def geocode_locality_cached(
     lon: Optional[float] = None
     admin_state: Optional[str] = None
     resolved_name: str = raw_loc
+    sem = semaphore or asyncio.Semaphore(8)
 
     for q in queries:
         try:
-            async with session.get(
-                "https://geocoding-api.open-meteo.com/v1/search",
-                params={"name": q, "count": 1, "language": "en", "format": "json"},
-                timeout=aiohttp.ClientTimeout(total=8),
-            ) as resp:
-                if resp.status == 200:
-                    data = await resp.json(content_type=None)
-                    results = data.get("results") or []
-                    if results:
-                        top = results[0]
-                        lat = float(top["latitude"])
-                        lon = float(top["longitude"])
-                        admin_state = (top.get("admin1") or "").strip() or None
-                        resolved_name = (top.get("name") or raw_loc).strip()
-                        break
+            async with sem:
+                async with session.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": q, "count": 1, "language": "en", "format": "json"},
+                    timeout=aiohttp.ClientTimeout(total=8),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json(content_type=None)
+                        results = data.get("results") or []
+                        if results:
+                            top = results[0]
+                            lat = float(top["latitude"])
+                            lon = float(top["longitude"])
+                            admin_state = (top.get("admin1") or "").strip() or None
+                            resolved_name = (top.get("name") or raw_loc).strip()
+                            break
         except Exception as exc:
             logger.debug("Open-Meteo geocode failed for '%s': %s", q, exc)
 
@@ -1722,10 +1789,16 @@ async def geocode_locality_cached(
     try:
         await conn.execute(
             """
-            INSERT INTO locality_geocode_cache (locality_key, raw_label, resolved_name, latitude, longitude, admin_state, updated_at)
+            INSERT INTO locality_geocode_cache (
+                locality_key, raw_label, resolved_name, latitude, longitude, admin_state, updated_at
+            )
             VALUES ($1, $2, $3, $4, $5, $6, NOW())
             ON CONFLICT (locality_key)
-            DO UPDATE SET latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude, admin_state = EXCLUDED.admin_state, updated_at = NOW();
+            DO UPDATE SET
+                latitude = EXCLUDED.latitude,
+                longitude = EXCLUDED.longitude,
+                admin_state = EXCLUDED.admin_state,
+                updated_at = NOW();
             """,
             loc_key,
             raw_loc,
@@ -1745,55 +1818,61 @@ async def fetch_open_meteo_weather(
     lat: float,
     lon: float,
     raw_loc: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ) -> Optional[Dict[str, str]]:
+    sem = semaphore or asyncio.Semaphore(8)
     try:
-        async with session.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": lat,
-                "longitude": lon,
-                "current": "temperature_2m,weather_code",
-                "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
-                "timezone": "Asia/Kolkata",
-                "forecast_days": 1,
-            },
-            timeout=aiohttp.ClientTimeout(total=10),
-        ) as resp:
-            if resp.status != 200:
-                return None
-            data = await resp.json(content_type=None)
-            daily = data.get("daily") or {}
-            current = data.get("current") or {}
-            t_min = (daily.get("temperature_2m_min") or [None])[0]
-            t_max = (daily.get("temperature_2m_max") or [None])[0]
-            rain_prob = (daily.get("precipitation_probability_max") or [0])[0] or 0
-            w_code = int(
-                (daily.get("weather_code") or [current.get("weather_code") or 1])[0] or 1
+        async with sem:
+            async with session.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "current": "temperature_2m,weather_code",
+                    "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
+                    "timezone": "Asia/Kolkata",
+                    "forecast_days": 1,
+                },
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                if resp.status != 200:
+                    return None
+                data = await resp.json(content_type=None)
+
+        daily = data.get("daily") or {}
+        current = data.get("current") or {}
+        t_min = (daily.get("temperature_2m_min") or [None])[0]
+        t_max = (daily.get("temperature_2m_max") or [None])[0]
+        rain_prob = (daily.get("precipitation_probability_max") or [0])[0] or 0
+        w_code = int(
+            (daily.get("weather_code") or [current.get("weather_code") or 1])[0] or 1
+        )
+        if t_min is None or t_max is None:
+            return None
+
+        t_min_i = round(float(t_min))
+        t_max_i = round(float(t_max))
+        rain_i = round(float(rain_prob))
+
+        rain_labels = {
+            "en": f"Rain chance: {rain_i}%",
+            "ta": f"மழை வாய்ப்பு: {rain_i}%",
+            "hi": f"बारिश की संभावना: {rain_i}%",
+            "te": f"వర్షం అవకాశం: {rain_i}%",
+            "kn": f"ಮಳೆ ಸಾಧ್ಯತೆ: {rain_i}%",
+            "ml": f"മഴ സാധ്യത: {rain_i}%",
+        }
+        payload: Dict[str, str] = {}
+        for lang in LANGS:
+            loc_display = await localize_locality_label(
+                raw_loc, lang, session=session, semaphore=sem
             )
-            if t_min is None or t_max is None:
-                return None
-
-            t_min_i = round(float(t_min))
-            t_max_i = round(float(t_max))
-            rain_i = round(float(rain_prob))
-
-            rain_labels = {
-                "en": f"Rain chance: {rain_i}%",
-                "ta": f"மழை வாய்ப்பு: {rain_i}%",
-                "hi": f"बारिश की संभावना: {rain_i}%",
-                "te": f"వర్షం అవకాశం: {rain_i}%",
-                "kn": f"ಮಳೆ ಸಾಧ್ಯತೆ: {rain_i}%",
-                "ml": f"മഴ സാധ്യത: {rain_i}%",
-            }
-            payload: Dict[str, str] = {}
-            for lang in LANGS:
-                loc_display = await localize_locality_label(raw_loc, lang)
-                cond_text = _describe_wmo_code(w_code, lang)
-                payload[lang] = (
-                    f"{WEATHER_HEADERS[lang]}\n"
-                    f"📍 {loc_display}: {t_min_i}°C – {t_max_i}°C • {cond_text} | {rain_labels[lang]}"
-                )
-            return payload
+            cond_text = _describe_wmo_code(w_code, lang)
+            payload[lang] = (
+                f"{WEATHER_HEADERS[lang]}\n"
+                f"📍 {loc_display}: {t_min_i}°C – {t_max_i}°C • {cond_text} | {rain_labels[lang]}"
+            )
+        return payload
     except Exception as exc:
         logger.debug("Open-Meteo weather fetch failed for (%s, %s): %s", lat, lon, exc)
         return None
@@ -1836,16 +1915,22 @@ def resolve_bullion_region(raw_loc: Optional[str], admin_state: Optional[str] = 
     return "INDIA"
 
 
-async def fetch_sheet_rows(session: aiohttp.ClientSession, tab_name: str) -> List[Dict[str, str]]:
+async def fetch_sheet_rows(
+    session: aiohttp.ClientSession,
+    tab_name: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> List[Dict[str, str]]:
     if not GOOGLE_SHEET_CSV_BASE_URL:
         return []
+    sem = semaphore or asyncio.Semaphore(8)
     try:
         sep = "&" if "?" in GOOGLE_SHEET_CSV_BASE_URL else "?"
         url = f"{GOOGLE_SHEET_CSV_BASE_URL}{sep}sheet={tab_name}"
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
-            resp.raise_for_status()
-            text = await resp.text()
-            return list(csv.DictReader(io.StringIO(text)))
+        async with sem:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                resp.raise_for_status()
+                text = await resp.text()
+        return list(csv.DictReader(io.StringIO(text)))
     except Exception as exc:
         logger.warning("Sheet tab '%s' unavailable (%s); using built-in bank.", tab_name, exc)
         return []
@@ -1878,20 +1963,25 @@ async def build_bullion_payloads_by_region(
     session: aiohttp.ClientSession,
     now_ist: datetime,
     regions: Set[str],
+    semaphore: Optional[asyncio.Semaphore] = None,
 ) -> Dict[str, Dict[str, Any]]:
     as_of_str = compute_bullion_as_of_date(now_ist)
     default_g22 = "₹7,140/g"
     default_g24 = "₹7,789/g"
     default_silver = "₹91.50/g"
 
-    sheet_rows = await fetch_sheet_rows(session, "Bullion_Rates")
+    sheet_rows = await fetch_sheet_rows(session, "Bullion_Rates", semaphore=semaphore)
     region_overrides: Dict[str, Dict[str, str]] = {}
     fallback_row: Optional[Dict[str, str]] = None
     for row in sheet_rows:
         fallback_row = row
-        rk = (row.get("region_key") or row.get("state") or row.get("city") or "").strip().upper()
+        rk = (
+            row.get("region_key") or row.get("state") or row.get("city") or ""
+        ).strip().upper()
         if rk:
-            mapped = resolve_bullion_region(rk, rk) if rk not in BULLION_REGION_LABELS else rk
+            mapped = (
+                resolve_bullion_region(rk, rk) if rk not in BULLION_REGION_LABELS else rk
+            )
             region_overrides[mapped] = row
 
     all_regions = set(regions) | {"INDIA"}
@@ -1918,7 +2008,11 @@ async def select_today_deity(
         if (row.get("template_type") or "").strip().upper() == "DEITY_DAY" and (
             row.get("key_code") or row.get("lookup_key") or ""
         ).strip().upper() == day_code:
-            out: Dict[str, str] = {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower()}
+            out: Dict[str, str] = {
+                "weekday_code": day_code,
+                "weekday": str(today_ist.weekday()),
+                "day": day_code.lower(),
+            }
             for lang in LANGS:
                 body_text = (
                     row.get(f"body_{lang}")
@@ -1938,20 +2032,31 @@ async def select_today_deity(
                     ).strip()
                     out[lang] = f"🪔 <b>{title_text}:</b>\n{body_text}"
             return out
-    return {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower(), **builtin_day}
+    return {
+        "weekday_code": day_code,
+        "weekday": str(today_ist.weekday()),
+        "day": day_code.lower(),
+        **builtin_day,
+    }
 
 
-async def select_today_scripture(session: aiohttp.ClientSession, today_ist: date) -> Dict[str, str]:
+async def select_today_scripture(
+    session: aiohttp.ClientSession,
+    today_ist: date,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> Dict[str, str]:
     sheet_rows = [
         r
-        for r in await fetch_sheet_rows(session, "Quotes_Bank")
+        for r in await fetch_sheet_rows(session, "Quotes_Bank", semaphore=semaphore)
         if (r.get("active_flag") or "TRUE").strip().upper() == "TRUE"
     ]
     day_offset = max(0, (today_ist - EPOCH_ANCHOR_DATE).days)
 
     if sheet_rows:
         chosen = sheet_rows[day_offset % len(sheet_rows)]
-        raw_src = (chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture").strip()
+        raw_src = (
+            chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture"
+        ).strip()
         out_sheet: Dict[str, str] = {}
         for lang in LANGS:
             quote_body = (
@@ -2028,7 +2133,7 @@ def build_wow_map(sheet_rows: List[Dict[str, str]]) -> Dict[str, Dict[str, str]]
     return out
 
 
-def build_default_city_payloads() -> tuple[Dict[str, str], Dict[str, str]]:
+def build_default_city_payloads() -> Tuple[Dict[str, str], Dict[str, str]]:
     auspicious_default = {
         "en": (
             f"{AUSPICIOUS_HEADERS['en']}\n"
@@ -2123,7 +2228,9 @@ async def ensure_daily_shared_cache_schema(conn: asyncpg.Connection) -> None:
     )
 
 
-async def fetch_active_subscriber_locations(conn: asyncpg.Connection) -> Tuple[Set[str], Dict[str, str]]:
+async def fetch_active_subscriber_locations(
+    conn: asyncpg.Connection,
+) -> Tuple[Set[str], Dict[str, str]]:
     """Returns (city_keys, {locality_key: raw_locality_label})."""
     city_keys: Set[str] = {"chennai"}
     locality_map: Dict[str, str] = {"chennai": "Chennai"}
@@ -2150,16 +2257,18 @@ async def fetch_active_subscriber_locations(conn: asyncpg.Connection) -> Tuple[S
             """
         )
     }
-    select_parts = []
+    select_parts: List[str] = []
     if "locality" in sub_cols:
-        select_parts.append("locality")
+        select_parts.append(asyncpg.quote_ident("locality"))
     if "city" in sub_cols:
-        select_parts.append("city")
+        select_parts.append(asyncpg.quote_ident("city"))
     if not select_parts:
         return city_keys, locality_map
 
     where_clause = "WHERE COALESCE(is_active, TRUE) = TRUE" if "is_active" in sub_cols else ""
-    rows = await conn.fetch(f"SELECT {', '.join(select_parts)} FROM subscribers {where_clause};")
+    rows = await conn.fetch(
+        f"SELECT {', '.join(select_parts)} FROM public.subscribers {where_clause};"
+    )
     for r in rows:
         raw_loc = (r.get("locality") or r.get("city") or "").strip()
         if raw_loc:
@@ -2180,6 +2289,8 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
     now_ist = datetime.now(IST)
     today_ist = target_date_ist or now_ist.date()
     today_weekday_code = WEEKDAY_CODES[today_ist.weekday()]
+    database_url = _get_database_url()
+
     logger.info(
         "=== build_daily_cache START | edition_date=%s (%s) | now_ist=%s ===",
         today_ist,
@@ -2187,116 +2298,146 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
         now_ist.isoformat(),
     )
 
-    conn = await asyncpg.connect(
-        dsn=DATABASE_URL,
+    upserted_count = 0
+    all_cities: Set[str] = {"chennai"}
+    records: List[Tuple[date, str, str, str]] = []
+    http_semaphore = asyncio.Semaphore(8)
+
+    raw_conn = await asyncpg.connect(
+        dsn=database_url,
         statement_cache_size=0,
         command_timeout=30,
     )
-    upserted_count = 0
-    all_cities: Set[str] = {"chennai"}
-
     try:
-        await ensure_daily_shared_cache_schema(conn)
-        await ensure_locality_geocode_schema(conn)
+        async with raw_conn:
+            await ensure_daily_shared_cache_schema(raw_conn)
+            await ensure_locality_geocode_schema(raw_conn)
 
-        active_cities, locality_map = await fetch_active_subscriber_locations(conn)
+            active_cities, locality_map = await fetch_active_subscriber_locations(raw_conn)
 
-        async with aiohttp.ClientSession() as session:
-            template_rows = await fetch_sheet_rows(session, "Rasi_Deity_Templates")
-            deity_payload = await select_today_deity(template_rows, today_ist)
-            quote_payload = await select_today_scripture(session, today_ist)
-            wow_map = build_wow_map(template_rows)
-            city_sheet_rows = await fetch_sheet_rows(session, "City_Panchang_Weather")
-
-            city_sheet_lookup: Dict[str, Dict[str, str]] = {}
-            for row in city_sheet_rows:
-                ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
-                if ck:
-                    city_sheet_lookup[ck] = row
-                    if ck not in locality_map:
-                        locality_map[ck] = extract_canonical_city_name(ck)
-
-            all_cities = active_cities.union(city_sheet_lookup.keys())
-
-            bullion_regions: Set[str] = {"INDIA"}
-            for ck in all_cities:
-                bullion_regions.add(resolve_bullion_region(ck))
-
-            locality_weather_payloads: Dict[str, Dict[str, str]] = {}
-            for lk, raw_label in sorted(locality_map.items()):
-                lat, lon, admin_state = await geocode_locality_cached(conn, session, raw_label)
-                bullion_regions.add(resolve_bullion_region(raw_label, admin_state))
-                live_w = await fetch_open_meteo_weather(session, lat, lon, raw_label)
-                if live_w:
-                    locality_weather_payloads[lk] = live_w
-
-            bullion_by_region = await build_bullion_payloads_by_region(
-                session, now_ist, bullion_regions
-            )
-
-        auspicious_default, weather_default = build_default_city_payloads()
-        deity_json = json.dumps(deity_payload)
-
-        records: list[tuple[date, str, str, str]] = [
-            (today_ist, "DEITY_DAY", "TODAY", deity_json),
-            (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
-            (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
-            (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload)),
-        ]
-
-        for rk, b_payload in bullion_by_region.items():
-            records.append((today_ist, "GOLD_INR", rk, json.dumps(b_payload)))
-
-        for ck in sorted(all_cities):
-            if ck in city_sheet_lookup:
-                crow = city_sheet_lookup[ck]
-                ausp_payload = {
-                    lang: f"{AUSPICIOUS_HEADERS[lang]}\n{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
-                    for lang in LANGS
-                }
-                weath_payload = locality_weather_payloads.get(ck) or {
-                    lang: f"{WEATHER_HEADERS[lang]}\n{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
-                    for lang in LANGS
-                }
-            else:
-                ausp_payload = auspicious_default
-                weath_payload = locality_weather_payloads.get(ck) or weather_default
-
-            records.append((today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload)))
-            records.append((today_ist, "WEATHER", ck, json.dumps(weath_payload)))
-
-        for lk, w_payload in sorted(locality_weather_payloads.items()):
-            if lk not in all_cities:
-                records.append((today_ist, "WEATHER", lk, json.dumps(w_payload)))
-
-        for rasi_key, payload in wow_map.items():
-            records.append((today_ist, "RASI", rasi_key, json.dumps(payload)))
-
-        for edition_dt, b_type, b_key, payload_json in records:
-            try:
-                await conn.execute(
-                    """
-                    INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
-                    VALUES ($1, $2, $3, $4::jsonb)
-                    ON CONFLICT (edition_date, bucket_type, bucket_key)
-                    DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
-                    """,
-                    edition_dt,
-                    b_type,
-                    b_key,
-                    payload_json,
+            async with aiohttp.ClientSession() as session:
+                template_rows = await fetch_sheet_rows(
+                    session, "Rasi_Deity_Templates", semaphore=http_semaphore
                 )
-                upserted_count += 1
-            except Exception as row_exc:
-                logger.warning(
-                    "Cache upsert skipped for date=%s type=%s key=%s: %s",
-                    edition_dt,
-                    b_type,
-                    b_key,
-                    row_exc,
+                deity_payload = await select_today_deity(template_rows, today_ist)
+                quote_payload = await select_today_scripture(
+                    session, today_ist, semaphore=http_semaphore
                 )
+                wow_map = build_wow_map(template_rows)
+                city_sheet_rows = await fetch_sheet_rows(
+                    session, "City_Panchang_Weather", semaphore=http_semaphore
+                )
+
+                city_sheet_lookup: Dict[str, Dict[str, str]] = {}
+                for row in city_sheet_rows:
+                    ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
+                    if ck:
+                        city_sheet_lookup[ck] = row
+                        if ck not in locality_map:
+                            locality_map[ck] = extract_canonical_city_name(ck)
+
+                all_cities = active_cities.union(city_sheet_lookup.keys())
+
+                bullion_regions: Set[str] = {"INDIA"}
+                for ck in all_cities:
+                    bullion_regions.add(resolve_bullion_region(ck))
+
+                locality_weather_payloads: Dict[str, Dict[str, str]] = {}
+                for lk, raw_label in sorted(locality_map.items()):
+                    lat, lon, admin_state = await geocode_locality_cached(
+                        raw_conn, session, raw_label, semaphore=http_semaphore
+                    )
+                    bullion_regions.add(resolve_bullion_region(raw_label, admin_state))
+                    live_w = await fetch_open_meteo_weather(
+                        session, lat, lon, raw_label, semaphore=http_semaphore
+                    )
+                    if live_w:
+                        locality_weather_payloads[lk] = live_w
+
+                bullion_by_region = await build_bullion_payloads_by_region(
+                    session, now_ist, bullion_regions, semaphore=http_semaphore
+                )
+
+            auspicious_default, weather_default = build_default_city_payloads()
+            deity_json = json.dumps(deity_payload, ensure_ascii=False)
+
+            records = [
+                (today_ist, "DEITY_DAY", "TODAY", deity_json),
+                (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
+                (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
+                (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload, ensure_ascii=False)),
+            ]
+
+            for rk, b_payload in bullion_by_region.items():
+                records.append(
+                    (today_ist, "GOLD_INR", rk, json.dumps(b_payload, ensure_ascii=False))
+                )
+
+            for ck in sorted(all_cities):
+                if ck in city_sheet_lookup:
+                    crow = city_sheet_lookup[ck]
+                    ausp_payload = {
+                        lang: (
+                            f"{AUSPICIOUS_HEADERS[lang]}\n"
+                            f"{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
+                        )
+                        for lang in LANGS
+                    }
+                    weath_payload = locality_weather_payloads.get(ck) or {
+                        lang: (
+                            f"{WEATHER_HEADERS[lang]}\n"
+                            f"{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
+                        )
+                        for lang in LANGS
+                    }
+                else:
+                    ausp_payload = auspicious_default
+                    weath_payload = locality_weather_payloads.get(ck) or weather_default
+
+                records.append(
+                    (today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload, ensure_ascii=False))
+                )
+                records.append(
+                    (today_ist, "WEATHER", ck, json.dumps(weath_payload, ensure_ascii=False))
+                )
+
+            for lk, w_payload in sorted(locality_weather_payloads.items()):
+                if lk not in all_cities:
+                    records.append(
+                        (today_ist, "WEATHER", lk, json.dumps(w_payload, ensure_ascii=False))
+                    )
+
+            for rasi_key, payload in wow_map.items():
+                records.append(
+                    (today_ist, "RASI", rasi_key, json.dumps(payload, ensure_ascii=False))
+                )
+
+            for edition_dt, b_type, b_key, payload_json in records:
+                try:
+                    await raw_conn.execute(
+                        """
+                        INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
+                        VALUES ($1, $2, $3, $4::jsonb)
+                        ON CONFLICT (edition_date, bucket_type, bucket_key)
+                        DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
+                        """,
+                        edition_dt,
+                        b_type,
+                        b_key,
+                        payload_json,
+                    )
+                    upserted_count += 1
+                except Exception as row_exc:
+                    logger.warning(
+                        "Cache upsert skipped for date=%s type=%s key=%s: %s",
+                        edition_dt,
+                        b_type,
+                        b_key,
+                        row_exc,
+                    )
     finally:
-        await conn.close()
+        if not raw_conn.is_closed():
+            await raw_conn.close()
 
     elapsed = time.monotonic() - started_at
     logger.info(
