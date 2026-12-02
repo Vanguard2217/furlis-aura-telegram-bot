@@ -1,13 +1,13 @@
-import os
-import re
+import asyncio
 import csv
 import io
 import json
-import time
-import asyncio
 import logging
-from datetime import datetime, date, timezone, timedelta
-from typing import Dict, List, Optional, Set
+import os
+import re
+import time
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import aiohttp
 import asyncpg
@@ -18,7 +18,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger("build_daily_cache")
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+
+def _get_database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if not url:
+        raise RuntimeError("DATABASE_URL environment variable is required.")
+    return url
+
+
 GOOGLE_SHEET_CSV_BASE_URL = os.environ.get("GOOGLE_SHEET_CSV_BASE_URL", "").strip()
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -26,7 +33,7 @@ EPOCH_ANCHOR_DATE = date(2026, 11, 25)
 
 LANGS = ["en", "ta", "hi", "te", "kn", "ml"]
 
-_TRANSLATION_CACHE: Dict[tuple[str, str, str], str] = {}
+_TRANSLATION_CACHE: Dict[Tuple[str, str, str], str] = {}
 
 CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "chennai": "chennai",
@@ -79,14 +86,143 @@ CANONICAL_CITY_ALIASES: Dict[str, str] = {
     "ಪುಣೆ": "pune",
     "പൂനെ": "pune",
     "coimbatore": "coimbatore",
+    "கோயம்புத்தூர்": "coimbatore",
     "madurai": "madurai",
+    "மதுரை": "madurai",
     "trichy": "trichy",
     "tiruchirappalli": "trichy",
+    "திருச்சி": "trichy",
     "salem": "salem",
+    "சேலம்": "salem",
     "tirunelveli": "tirunelveli",
+    "திருநெல்வேலி": "tirunelveli",
     "kochi": "kochi",
     "cochin": "kochi",
+    "கொச்சி": "kochi",
     "ahmedabad": "ahmedabad",
+    "அகமதாபாத்": "ahmedabad",
+    "avadi": "chennai",
+    "ambattur": "chennai",
+    "tambaram": "chennai",
+    "velachery": "chennai",
+    "anna nagar": "chennai",
+    "t nagar": "chennai",
+    "t. nagar": "chennai",
+    "mylapore": "chennai",
+    "porur": "chennai",
+    "chromepet": "chennai",
+    "guindy": "chennai",
+    "adyar": "chennai",
+    "saidapet": "chennai",
+}
+
+CITY_DEFAULT_COORDS: Dict[str, Tuple[float, float]] = {
+    "chennai": (13.0827, 80.2707),
+    "mumbai": (19.0760, 72.8777),
+    "delhi": (28.6139, 77.2090),
+    "bangalore": (12.9716, 77.5946),
+    "hyderabad": (17.3850, 78.4867),
+    "kolkata": (22.5726, 88.3639),
+    "pune": (18.5204, 73.8567),
+    "coimbatore": (11.0168, 76.9558),
+    "madurai": (9.9252, 78.1198),
+    "trichy": (10.7905, 78.7047),
+    "salem": (11.6643, 78.1460),
+    "tirunelveli": (8.7139, 77.7567),
+    "kochi": (9.9312, 76.2673),
+    "ahmedabad": (23.0225, 72.5714),
+}
+
+CITY_TO_BULLION_REGION: Dict[str, str] = {
+    "chennai": "TAMIL_NADU",
+    "coimbatore": "TAMIL_NADU",
+    "madurai": "TAMIL_NADU",
+    "trichy": "TAMIL_NADU",
+    "salem": "TAMIL_NADU",
+    "tirunelveli": "TAMIL_NADU",
+    "mumbai": "MAHARASHTRA",
+    "pune": "MAHARASHTRA",
+    "delhi": "DELHI",
+    "bangalore": "KARNATAKA",
+    "hyderabad": "TELANGANA",
+    "kolkata": "WEST_BENGAL",
+    "kochi": "KERALA",
+    "ahmedabad": "GUJARAT",
+}
+
+BULLION_REGION_LABELS: Dict[str, Dict[str, str]] = {
+    "TAMIL_NADU": {
+        "en": "Tamil Nadu / Chennai",
+        "ta": "தமிழ்நாடு / சென்னை",
+        "hi": "तमिलनाडु / चेन्नई",
+        "te": "తమిళనాడు / చెన్నై",
+        "kn": "ತಮಿಳುನಾಡು / ಚೆನ್ನೈ",
+        "ml": "തമിഴ്നാട് / ചെന്നൈ",
+    },
+    "MAHARASHTRA": {
+        "en": "Maharashtra / Mumbai",
+        "ta": "மகாராஷ்டிரா / மும்பை",
+        "hi": "महाराष्ट्र / मुंबई",
+        "te": "మహారాష్ట్ర / ముంబై",
+        "kn": "ಮಹಾರಾಷ್ಟ್ರ / ಮುಂಬೈ",
+        "ml": "മഹാരാഷ്ട്ര / മുംബൈ",
+    },
+    "DELHI": {
+        "en": "Delhi NCR",
+        "ta": "டெல்லி NCR",
+        "hi": "दिल्ली NCR",
+        "te": "ఢిల్లీ NCR",
+        "kn": "ದೆಹಲಿ NCR",
+        "ml": "ഡൽഹി NCR",
+    },
+    "KARNATAKA": {
+        "en": "Karnataka / Bengaluru",
+        "ta": "கர்நாடகா / பெங்களூரு",
+        "hi": "कर्नाटक / बेंगलुरु",
+        "te": "కర్ణాటక / బెంగళూరు",
+        "kn": "ಕರ್ನಾಟಕ / ಬೆಂಗಳೂರು",
+        "ml": "കർണാടക / ബെംഗളൂരു",
+    },
+    "TELANGANA": {
+        "en": "Telangana / Hyderabad",
+        "ta": "தெலங்கானா / ஹைதராபாத்",
+        "hi": "तेलंगाना / हैदराबाद",
+        "te": "తెలంగాణ / హైదరాబాద్",
+        "kn": "ತೆಲಂಗಾಣ / ಹೈದರಾಬಾದ್",
+        "ml": "തെലങ്കാന / ഹൈദരാബാദ്",
+    },
+    "WEST_BENGAL": {
+        "en": "West Bengal / Kolkata",
+        "ta": "மேற்கு வங்காளம் / கொல்கத்தா",
+        "hi": "पश्चिम बंगाल / कोलकाता",
+        "te": "పశ్చిమ బెంగాల్ / కోల్‌కతా",
+        "kn": "ಪಶ್ಚಿಮ ಬಂಗಾಳ / ಕೊಲ್ಕತ್ತಾ",
+        "ml": "പശ്ചിമ ബംഗാൾ / കൊൽക്കത്ത",
+    },
+    "KERALA": {
+        "en": "Kerala / Kochi",
+        "ta": "கேரளா / கொச்சி",
+        "hi": "केरल / कोच्चि",
+        "te": "కేరళ / కొచ్చి",
+        "kn": "ಕೇರಳ / ಕೊಚ್ಚಿ",
+        "ml": "കേരളം / കൊച്ചി",
+    },
+    "GUJARAT": {
+        "en": "Gujarat / Ahmedabad",
+        "ta": "குஜராத் / அகமதாபாத்",
+        "hi": "गुजरात / अहमदाबाद",
+        "te": "గుజరాత్ / అహ్మదాబాద్",
+        "kn": "ಗುಜರಾತ್ / ಅಹಮದಾಬಾದ್",
+        "ml": "ഗുജറാത്ത് / അഹമ്മദാബാദ്",
+    },
+    "INDIA": {
+        "en": "India Benchmark",
+        "ta": "இந்தியா",
+        "hi": "भारत",
+        "te": "భారతదేశం",
+        "kn": "ಭಾರತ",
+        "ml": "ഇന്ത്യ",
+    },
 }
 
 CITY_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
@@ -214,6 +350,110 @@ CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "kn": "ನವದೆಹಲಿ",
         "ml": "ന്യൂഡൽഹി",
     },
+    "avadi": {
+        "en": "Avadi",
+        "ta": "ஆவடி",
+        "hi": "आवडी",
+        "te": "ఆవడి",
+        "kn": "ಆವಡಿ",
+        "ml": "ആവഡി",
+    },
+    "ambattur": {
+        "en": "Ambattur",
+        "ta": "அம்பத்தூர்",
+        "hi": "अंबत्तूर",
+        "te": "అంబత్తూరు",
+        "kn": "ಅಂಬತ್ತೂರು",
+        "ml": "അമ്പത്തൂർ",
+    },
+    "tambaram": {
+        "en": "Tambaram",
+        "ta": "தாம்பரம்",
+        "hi": "तांबरम",
+        "te": "తాంబరం",
+        "kn": "ತಾಂಬರಂ",
+        "ml": "താംബരം",
+    },
+    "velachery": {
+        "en": "Velachery",
+        "ta": "வேளச்சேரி",
+        "hi": "वेलाचेरी",
+        "te": "వేళచ్చేరి",
+        "kn": "ವೇಲಚೇರಿ",
+        "ml": "വേളച്ചേരി",
+    },
+    "anna nagar": {
+        "en": "Anna Nagar",
+        "ta": "அண்ணா நகர்",
+        "hi": "अन्ना नगर",
+        "te": "అన్నా నగర్",
+        "kn": "ಅಣ್ಣಾ ನಗರ",
+        "ml": "അണ്ണാ നഗർ",
+    },
+    "t nagar": {
+        "en": "T. Nagar",
+        "ta": "தி. நகர்",
+        "hi": "टी. नगर",
+        "te": "టి. నగర్",
+        "kn": "ಟಿ. ನಗರ",
+        "ml": "ടി. നഗർ",
+    },
+    "t. nagar": {
+        "en": "T. Nagar",
+        "ta": "தி. நகர்",
+        "hi": "टी. नगर",
+        "te": "టి. నగర్",
+        "kn": "ಟಿ. ನಗರ",
+        "ml": "ടി. നഗർ",
+    },
+    "mylapore": {
+        "en": "Mylapore",
+        "ta": "மயிலாப்பூர்",
+        "hi": "मायलापुर",
+        "te": "మైలాపూర్",
+        "kn": "ಮೈಲಾಪುರ",
+        "ml": "മൈലാപ്പൂർ",
+    },
+    "porur": {
+        "en": "Porur",
+        "ta": "போரூர்",
+        "hi": "पोरूर",
+        "te": "పోరూర్",
+        "kn": "ಪೊರೂರ್",
+        "ml": "പോരൂർ",
+    },
+    "chromepet": {
+        "en": "Chromepet",
+        "ta": "குரோம்பேட்டை",
+        "hi": "क्रोमपेट",
+        "te": "క్రోంపేట",
+        "kn": "ಕ್ರೋಂಪೇಟೆ",
+        "ml": "ക്രോംപേട്ട്",
+    },
+    "guindy": {
+        "en": "Guindy",
+        "ta": "கிண்டி",
+        "hi": "गिंडी",
+        "te": "గిండి",
+        "kn": "ಗಿಂಡಿ",
+        "ml": "ഗിണ്ടി",
+    },
+    "omr": {
+        "en": "OMR",
+        "ta": "ஓ.எம்.ஆர்",
+        "hi": "ओएमआर",
+        "te": "ఓఎంఆర్",
+        "kn": "ಒಎಂಆರ್",
+        "ml": "ഒ.എം.ആർ",
+    },
+    "ecr": {
+        "en": "ECR",
+        "ta": "இ.சி.ஆர்",
+        "hi": "ईसीआर",
+        "te": "ఈసీఆర్",
+        "kn": "ಇಸಿಆರ್",
+        "ml": "ഇ.സി.ആർ",
+    },
     "adyar": {
         "en": "Adyar",
         "ta": "அடையாறு",
@@ -264,7 +504,7 @@ CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
 }
 
-STREET_ABBREV_EXPANSIONS: list[tuple[re.Pattern[str], str]] = [
+STREET_ABBREV_EXPANSIONS: List[Tuple[re.Pattern[str], str]] = [
     (re.compile(r"\brd\.?\b", re.IGNORECASE), "Road"),
     (re.compile(r"\bst\.?\b", re.IGNORECASE), "Street"),
     (re.compile(r"\bave\.?\b", re.IGNORECASE), "Avenue"),
@@ -287,16 +527,131 @@ def _contains_non_ascii(text: str) -> bool:
     return any(ord(ch) > 127 for ch in text)
 
 
+def _contains_latin_words(text: str) -> bool:
+    return bool(re.search(r"[A-Za-z]{2,}", text or ""))
+
+
+_SCRIPT_TABLES: Dict[str, Dict[str, Any]] = {
+    "ta": {
+        "vowels": {"aa": "ஆ", "ai": "ஐ", "au": "ஔ", "ee": "ஈ", "oo": "ஊ", "a": "அ", "e": "எ", "i": "இ", "o": "ஒ", "u": "உ"},
+        "matras": {"aa": "ா", "ai": "ை", "au": "ௌ", "ee": "ீ", "oo": "ூ", "a": "", "e": "ெ", "i": "ி", "o": "ொ", "u": "ு"},
+        "virama": "்",
+        "cons": {
+            "ksh": "க்ஷ", "ng": "ங", "nj": "ஞ", "th": "த", "dh": "த", "sh": "ஷ", "ch": "ச", "zh": "ழ",
+            "k": "க", "g": "க", "c": "ச", "j": "ஜ", "t": "ட", "d": "ட", "n": "ந",
+            "p": "ப", "b": "ப", "f": "ஃப", "m": "ம", "y": "ய", "r": "ர", "l": "ல",
+            "v": "வ", "w": "வ", "s": "ச", "h": "ஹ", "z": "ஜ", "q": "க", "x": "க்ஸ",
+        },
+    },
+    "hi": {
+        "vowels": {"aa": "आ", "ai": "ऐ", "au": "औ", "ee": "ई", "oo": "ऊ", "a": "अ", "e": "ए", "i": "इ", "o": "ओ", "u": "उ"},
+        "matras": {"aa": "ा", "ai": "ै", "au": "ौ", "ee": "ी", "oo": "ू", "a": "", "e": "े", "i": "ि", "o": "ो", "u": "ु"},
+        "virama": "्",
+        "cons": {
+            "ksh": "क्ष", "kh": "ख", "gh": "घ", "ch": "च", "jh": "झ", "th": "थ", "dh": "ध", "ph": "फ", "bh": "भ", "sh": "श", "ng": "ङ",
+            "k": "क", "g": "ग", "c": "क", "j": "ज", "t": "ट", "d": "ड", "n": "न",
+            "p": "प", "b": "ब", "f": "फ", "m": "म", "y": "य", "r": "र", "l": "ल",
+            "v": "व", "w": "व", "s": "स", "h": "ह", "z": "ज़", "q": "क़", "x": "क्स",
+        },
+    },
+    "te": {
+        "vowels": {"aa": "ఆ", "ai": "ఐ", "au": "ఔ", "ee": "ఈ", "oo": "ఊ", "a": "అ", "e": "ఎ", "i": "ఇ", "o": "ఒ", "u": "ఉ"},
+        "matras": {"aa": "ా", "ai": "ై", "au": "ౌ", "ee": "ీ", "oo": "ూ", "a": "", "e": "ె", "i": "ి", "o": "ొ", "u": "ు"},
+        "virama": "్",
+        "cons": {
+            "ksh": "క్ష", "kh": "ఖ", "gh": "ఘ", "ch": "చ", "jh": "ఝ", "th": "థ", "dh": "ధ", "ph": "ఫ", "bh": "భ", "sh": "శ", "ng": "ఙ",
+            "k": "క", "g": "గ", "c": "క", "j": "జ", "t": "ట", "d": "డ", "n": "న",
+            "p": "ప", "b": "బ", "f": "ఫ", "m": "మ", "y": "య", "r": "ర", "l": "ల",
+            "v": "వ", "w": "వ", "s": "స", "h": "హ", "z": "జ", "q": "క", "x": "క్స",
+        },
+    },
+    "kn": {
+        "vowels": {"aa": "ಆ", "ai": "ಐ", "au": "ಔ", "ee": "ಈ", "oo": "ಊ", "a": "ಅ", "e": "ಎ", "i": "ಇ", "o": "ಒ", "u": "ಉ"},
+        "matras": {"aa": "ಾ", "ai": "ೈ", "au": "ೌ", "ee": "ೀ", "oo": "ೂ", "a": "", "e": "ೆ", "i": "ಿ", "o": "ೊ", "u": "ು"},
+        "virama": "್",
+        "cons": {
+            "ksh": "ಕ್ಷ", "kh": "ಖ", "gh": "ಘ", "ch": "ಚ", "jh": "ಝ", "th": "ಥ", "dh": "ಧ", "ph": "ಫ", "bh": "ಭ", "sh": "ಶ", "ng": "ಙ",
+            "k": "ಕ", "g": "ಗ", "c": "ಕ", "j": "ಜ", "t": "ಟ", "d": "ಡ", "n": "ನ",
+            "p": "ಪ", "b": "ಬ", "f": "ಫ", "m": "ಮ", "y": "ಯ", "r": "ರ", "l": "ಲ",
+            "v": "ವ", "w": "ವ", "s": "ಸ", "h": "ಹ", "z": "ಜ", "q": "ಕ", "x": "ಕ್ಸ",
+        },
+    },
+    "ml": {
+        "vowels": {"aa": "ആ", "ai": "ഐ", "au": "ഔ", "ee": "ഈ", "oo": "ഊ", "a": "അ", "e": "എ", "i": "ഇ", "o": "ഒ", "u": "ഉ"},
+        "matras": {"aa": "ാ", "ai": "ൈ", "au": "ൗ", "ee": "ീ", "oo": "ൂ", "a": "", "e": "െ", "i": "ി", "o": "ൊ", "u": "ു"},
+        "virama": "്",
+        "cons": {
+            "ksh": "ക്ഷ", "kh": "ഖ", "gh": "ഘ", "ch": "ച", "jh": "ഝ", "th": "ഥ", "dh": "ധ", "ph": "ഫ", "bh": "ഭ", "sh": "ശ", "ng": "ങ",
+            "k": "ക", "g": "ഗ", "c": "ക", "j": "ജ", "t": "ട", "d": "ഡ", "n": "ന",
+            "p": "പ", "b": "ബ", "f": "ഫ", "m": "മ", "y": "യ", "r": "ര", "l": "ല",
+            "v": "വ", "w": "വ", "s": "സ", "h": "ഹ", "z": "ജ", "q": "ക", "x": "ക്സ",
+        },
+    },
+}
+
+
+def _transliterate_latin_to_indic(text: str, target_lang: str) -> str:
+    table = _SCRIPT_TABLES.get(target_lang)
+    if not table:
+        return text
+    vowels = table["vowels"]
+    matras = table["matras"]
+    virama = table["virama"]
+    cons = table["cons"]
+    cons_keys = sorted(cons.keys(), key=len, reverse=True)
+    vowel_keys = sorted(vowels.keys(), key=len, reverse=True)
+
+    def _convert_word(word: str) -> str:
+        if not re.search(r"[A-Za-z]", word):
+            return word
+        s = word.lower()
+        out: List[str] = []
+        i = 0
+        n = len(s)
+        while i < n:
+            if not s[i].isalpha():
+                out.append(word[i])
+                i += 1
+                continue
+            matched_v = next((vk for vk in vowel_keys if s.startswith(vk, i)), None)
+            if matched_v:
+                out.append(vowels[matched_v])
+                i += len(matched_v)
+                continue
+            matched_c = next((ck for ck in cons_keys if s.startswith(ck, i)), None)
+            if matched_c:
+                glyph = cons[matched_c]
+                i += len(matched_c)
+                if i < n and s.startswith(matched_c, i):
+                    out.append(glyph + virama)
+                    continue
+                next_v = next((vk for vk in vowel_keys if s.startswith(vk, i)), None)
+                if next_v:
+                    out.append(glyph + matras[next_v])
+                    i += len(next_v)
+                else:
+                    if i < n and s[i].isalpha():
+                        out.append(glyph + virama)
+                    else:
+                        out.append(glyph)
+                continue
+            out.append(word[i])
+            i += 1
+        return "".join(out)
+
+    return re.sub(r"[A-Za-z]+", lambda m: _convert_word(m.group(0)), text)
+
+
 def _is_valid_translation(original: str, candidate: str, target_lang: str) -> bool:
     if not candidate or not candidate.strip():
         return False
     clean_orig = original.strip()
     clean_cand = candidate.strip()
+    if target_lang != "en" and _contains_latin_words(clean_cand):
+        return False
     if clean_cand.lower() == clean_orig.lower():
-        # If target is non-English and input has ASCII letters, unchanged ASCII means translation stalled
-        if target_lang != "en" and re.search(r"[A-Za-z]{2,}", clean_orig):
+        if target_lang != "en" and _contains_latin_words(clean_orig):
             return False
-        # If target is English and input has non-ASCII script, unchanged non-ASCII means translation stalled
         if target_lang == "en" and _contains_non_ascii(clean_orig):
             return False
     return True
@@ -312,6 +667,17 @@ def normalize_city_key(raw_loc: Optional[str]) -> str:
     if cleaned in CANONICAL_CITY_ALIASES:
         return CANONICAL_CITY_ALIASES[cleaned]
     return cleaned or "chennai"
+
+
+def normalize_locality_key(raw_loc: Optional[str]) -> str:
+    if not raw_loc:
+        return "chennai"
+    parts = [p.strip().lower() for p in raw_loc.split(",") if p.strip()]
+    if not parts:
+        return "chennai"
+    cleaned_parts = [re.sub(r"[^a-z0-9]+", "_", p).strip("_") for p in parts]
+    cleaned_parts = [p for p in cleaned_parts if p]
+    return "__".join(cleaned_parts) or normalize_city_key(raw_loc)
 
 
 def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
@@ -367,7 +733,11 @@ async def _fetch_mymemory(
 
 
 async def translate_text_resilient(
-    text: str, source_lang: str = "auto", target_lang: str = "en"
+    text: str,
+    source_lang: str = "auto",
+    target_lang: str = "en",
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
 ) -> str:
     """Multi-provider, exponential-backoff translator covering all 6 languages reliably."""
     raw = (text or "").strip()
@@ -390,57 +760,103 @@ async def translate_text_resilient(
             if not line.strip():
                 translated_lines.append(line)
             else:
-                translated_lines.append(await translate_text_resilient(line, src, tgt))
+                translated_lines.append(
+                    await translate_text_resilient(
+                        line, src, tgt, session=session, semaphore=semaphore
+                    )
+                )
         joined = "\n".join(translated_lines)
         _TRANSLATION_CACHE[cache_key] = joined
         return joined
 
+    effective_src = "en" if (src == "auto" and raw.isascii()) else src
     attempts = [
-        ("gtx", 0.0),
-        ("dict-chrome-ex", 0.35),
-        ("gtx", 0.9),
-        ("mymemory", 0.4),
+        ("gtx", effective_src, 0.0),
+        ("dict-chrome-ex", effective_src, 0.35),
+        ("gtx", "auto", 0.75),
+        ("mymemory", effective_src, 0.4),
     ]
 
-    async with aiohttp.ClientSession() as session:
-        for provider, delay in attempts:
+    owns_session = session is None
+    active_session = session or aiohttp.ClientSession()
+    sem = semaphore or asyncio.Semaphore(8)
+
+    try:
+        for provider, attempt_src, delay in attempts:
             if delay > 0:
                 await asyncio.sleep(delay)
             try:
-                if provider == "mymemory":
-                    cand = await _fetch_mymemory(session, raw, src, tgt)
-                else:
-                    cand = await _fetch_google_gtx(session, raw, src, tgt, client=provider)
+                async with sem:
+                    if provider == "mymemory":
+                        cand = await _fetch_mymemory(active_session, raw, attempt_src, tgt)
+                    else:
+                        cand = await _fetch_google_gtx(
+                            active_session, raw, attempt_src, tgt, client=provider
+                        )
                 if cand and _is_valid_translation(raw, cand, tgt):
                     _TRANSLATION_CACHE[cache_key] = cand
                     return cand
             except Exception as exc:
-                logger.debug("Translation attempt (%s %s->%s) failed: %s", provider, src, tgt, exc)
+                logger.debug(
+                    "Translation attempt (%s %s->%s) failed: %s",
+                    provider,
+                    attempt_src,
+                    tgt,
+                    exc,
+                )
 
-        # Final fallback: if short multi-word phrase (like a street name) stalled as a whole,
-        # translate word-by-word so proper nouns transliterate cleanly instead of staying raw ASCII.
         words = raw.split()
-        if 1 < len(words) <= 5 and tgt != "en":
+        if 1 <= len(words) <= 5 and tgt != "en":
             word_results: List[str] = []
             for w in words:
                 try:
-                    w_cand = await _fetch_google_gtx(session, w, "en", tgt, client="gtx")
-                    word_results.append((w_cand or w).strip() or w)
+                    async with sem:
+                        w_cand = await _fetch_google_gtx(active_session, w, "en", tgt, client="gtx")
+                    clean_w = (w_cand or "").strip()
+                    if clean_w and not _contains_latin_words(clean_w):
+                        word_results.append(clean_w)
+                    else:
+                        word_results.append(_transliterate_latin_to_indic(w, tgt))
                 except Exception:
-                    word_results.append(w)
+                    word_results.append(_transliterate_latin_to_indic(w, tgt))
             stitched = " ".join(word_results).strip()
             if stitched and _is_valid_translation(raw, stitched, tgt):
                 _TRANSLATION_CACHE[cache_key] = stitched
                 return stitched
+    finally:
+        if owns_session:
+            await active_session.close()
+
+    if tgt != "en" and _contains_latin_words(raw):
+        translit = _transliterate_latin_to_indic(raw, tgt)
+        _TRANSLATION_CACHE[cache_key] = translit
+        return translit
 
     return raw
 
 
-async def translate_text_via_google(text: str, source_lang: str, target_lang: str) -> str:
-    return await translate_text_resilient(text, source_lang=source_lang, target_lang=target_lang)
+async def translate_text_via_google(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
+    return await translate_text_resilient(
+        text,
+        source_lang=source_lang,
+        target_lang=target_lang,
+        session=session,
+        semaphore=semaphore,
+    )
 
 
-async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
+async def localize_city_label(
+    raw_loc: Optional[str],
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
     tgt = (target_lang or "en").split("-")[0].lower()
     city_key = normalize_city_key(raw_loc)
     if city_key in CITY_DISPLAY_NAMES:
@@ -448,11 +864,18 @@ async def localize_city_label(raw_loc: Optional[str], target_lang: str) -> str:
     canonical_en = extract_canonical_city_name(raw_loc)
     if tgt == "en":
         return canonical_en
-    translated = await translate_text_resilient(canonical_en, "en", tgt)
+    translated = await translate_text_resilient(
+        canonical_en, "en", tgt, session=session, semaphore=semaphore
+    )
     return (translated or canonical_en).strip() or canonical_en
 
 
-async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> str:
+async def localize_locality_label(
+    raw_loc: Optional[str],
+    target_lang: str,
+    session: Optional[aiohttp.ClientSession] = None,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> str:
     """Deterministic + resilient localization for streets/localities/cities across all 6 languages."""
     tgt = (target_lang or "en").split("-")[0].lower()
     if tgt not in LANGS:
@@ -460,7 +883,7 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
     base_val = (raw_loc or "Chennai").strip() or "Chennai"
     parts = [p.strip() for p in base_val.split(",") if p.strip()]
     if not parts:
-        return await localize_city_label(base_val, tgt)
+        return await localize_city_label(base_val, tgt, session=session, semaphore=semaphore)
 
     localized_parts: List[str] = []
     for part in parts:
@@ -471,13 +894,19 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
         curated = (
             CURATED_LOCALITY_TRANSLATIONS.get(norm_raw)
             or CURATED_LOCALITY_TRANSLATIONS.get(norm_exp)
-            or (CURATED_LOCALITY_TRANSLATIONS.get(alias_key) if alias_key else None)
+            or (
+                CURATED_LOCALITY_TRANSLATIONS.get(alias_key)
+                if alias_key and len(parts) == 1
+                else None
+            )
         )
         if curated:
             localized_parts.append(curated.get(tgt) or curated.get("en") or expanded_part)
         elif tgt == "en":
             if _contains_non_ascii(part):
-                translated_en = await translate_text_resilient(part, "auto", "en")
+                translated_en = await translate_text_resilient(
+                    part, "auto", "en", session=session, semaphore=semaphore
+                )
                 localized_parts.append((translated_en or part).strip() or part)
             else:
                 localized_parts.append(
@@ -485,8 +914,13 @@ async def localize_locality_label(raw_loc: Optional[str], target_lang: str) -> s
                 )
         else:
             source_hint = "en" if expanded_part.isascii() else "auto"
-            translated = await translate_text_resilient(expanded_part, source_hint, tgt)
-            localized_parts.append((translated or expanded_part).strip() or expanded_part)
+            translated = await translate_text_resilient(
+                expanded_part, source_hint, tgt, session=session, semaphore=semaphore
+            )
+            final_part = (translated or expanded_part).strip() or expanded_part
+            if _contains_latin_words(final_part):
+                final_part = _transliterate_latin_to_indic(final_part, tgt)
+            localized_parts.append(final_part)
 
     return ", ".join(localized_parts)
 
@@ -498,60 +932,60 @@ WEEKDAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 
 BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = {
     "MON": {
-        "en": "🪔 <b>Monday — Lord Shiva Blessing:</b>\n<i>Om Namah Shivaya</i> — May Lord Chandrashekhara bless your mind with stillness, clarity, and inner strength today.",
-        "ta": "🪔 <b>திங்கள் — சிவபெருமான் அருள்:</b>\n<i>ஓம் நம சிவாய</i> — இன்று உங்கள் மனதில் அமைதியும் தெளிவும் ஆற்றலும் பெருகட்டும்.",
-        "hi": "🪔 <b>सोमवार — भगवान शिव आशीर्वाद:</b>\n<i>ॐ नमः शिवाय</i> — आज आपका मन शांत, स्पष्ट और आत्मबल से परिपूर्ण रहे।",
-        "te": "🪔 <b>సోమవారం — పరమశివుని ఆశీస్సులు:</b>\n<i>ఓం నమః శివాయ</i> — నేడు మీ మనస్సుకు ప్రశాంతత, స్పష్టత మరియు ఆత్మబలం కలగాలి.",
-        "kn": "🪔 <b>ಸೋಮವಾರ — ಶಿವನ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮಃ ಶಿವಾಯ</i> — ಇಂದು ನಿಮ್ಮ ಮನಸ್ಸಿಗೆ ಶಾಂತಿ, ಸ್ಪಷ್ಟತೆ ಮತ್ತು ಆತ್ಮಬಲ ದೊರೆಯಲಿ.",
-        "ml": "🪔 <b>തിങ്കൾ — പരമശിവന്റെ അനുഗ്രഹം:</b>\n<i>ഓം നമഃ ശിവായ</i> — ഇന്ന് നിങ്ങളുടെ മനസ്സിന് സമാധാനവും വ്യക്തതയും ശക്തിയും ലഭിക്കട്ടെ.",
+        "en": "🪔 <b>Monday: 🔱 Lord Shiva Blessing 🔱</b>\n<i>🙏 Om Namah Shivaya 🙏</i> May Lord Chandrashekhara bless your mind with stillness, clarity, and inner strength today.",
+        "ta": "🪔 <b>திங்கள்: 🔱 சிவபெருமான் அருள் 🔱</b>\n<i>🙏 ஓம் நம சிவாய 🙏</i> சந்திரசேகரப் பெருமான் இன்று உங்கள் மனதில் அமைதியும் தெளிவும் ஆற்றலும் பெருக அருளட்டும்.",
+        "hi": "🪔 <b>सोमवार: 🔱 भगवान शिव आशीर्वाद 🔱</b>\n<i>🙏 ॐ नमः शिवाय 🙏</i> भगवान चंद्रशेखर आज आपके मन को शांति, स्पष्टता और आंतरिक शक्ति प्रदान करें।",
+        "te": "🪔 <b>సోమవారం: 🔱 పరమశివుని ఆశీస్సులు 🔱</b>\n<i>🙏 ఓం నమః శివాయ 🙏</i> చంద్రశేఖర స్వామి నేడు మీ మనస్సుకు ప్రశాంతత, స్పష్టత మరియు ఆత్మబలం ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಸೋಮವಾರ: 🔱 ಶಿವನ ಆಶೀರ್ವಾದ 🔱</b>\n<i>🙏 ಓಂ ನಮಃ ಶಿವಾಯ 🙏</i> ಭಗವಾನ್ ಚಂದ್ರಶೇಖರ ಇಂದು ನಿಮ್ಮ ಮನಸ್ಸಿಗೆ ಶಾಂತಿ, ಸ್ಪಷ್ಟತೆ ಮತ್ತು ಆತ್ಮಬಲ ನೀಡಲಿ.",
+        "ml": "🪔 <b>തിങ്കൾ: 🔱 പരമശിവന്റെ അനുഗ്രഹം 🔱</b>\n<i>🙏 ഓം നമഃ ശിവായ 🙏</i> ഭഗവാൻ ചന്ദ്രശേഖരൻ ഇന്ന് നിങ്ങളുടെ മനസ്സിന് സമാധാനവും വ്യക്തതയും ശക്തിയും നൽകട്ടെ.",
     },
     "TUE": {
-        "en": "🪔 <b>Tuesday — Lord Murugan &amp; Hanuman Blessing:</b>\n<i>Om Saravanabhava • Om Hanumate Namaha</i> — May courage, protection, and decisive energy remove every obstacle in your path.",
-        "ta": "🪔 <b>செவ்வாய் — முருகப்பெருமான் &amp; அனுமன் அருள்:</b>\n<i>ஓம் சரவணபவ</i> — துணிச்சலும் பாதுகாப்பும் வெற்றியும் இன்று உங்களுடன் இருக்கட்டும்.",
-        "hi": "🪔 <b>मंगलवार — भगवान कार्तिकेय एवं हनुमान आशीर्वाद:</b>\n<i>ॐ हनुमते नमः</i> — साहस, सुरक्षा और सकारात्मक ऊर्जा आपके हर कार्य को सफल बनाए।",
-        "te": "🪔 <b>మంగళవారం — సుబ్రహ్మణ్య స్వామి &amp; హనుమాన్ ఆశీస్సులు:</b>\n<i>ఓం శరవణభవ</i> — ధైర్యం, రక్షణ మరియు విజయం నేడు మీకు తోడుగా ఉండాలి.",
-        "kn": "🪔 <b>ಮಂಗಳವಾರ — ಸುಬ್ರಹ್ಮಣ್ಯ &amp; ಹನುಮಾನ್ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಶರವಣಭವ</i> — ಧೈರ್ಯ, ರಕ್ಷಣೆ ಮತ್ತು ಯಶಸ್ಸು ಇಂದು ನಿಮ್ಮದಾಗಲಿ.",
-        "ml": "🪔 <b>ചൊവ്വ — സുബ്രഹ്മണ്യ സ്വാമി &amp; ഹനുമാൻ അനുഗ്രഹം:</b>\n<i>ഓം ശരവണഭവ</i> — ധൈര്യവും സംരക്ഷണവും വിജയവും ഇന്ന് നിങ്ങളോടൊപ്പം ഉണ്ടാകട്ടെ.",
+        "en": "🪔 <b>Tuesday: 🦚 Lord Murugan Blessing 🦚 &amp; Hanuman Blessing</b>\n<i>🙏 Om Saravanabhava 🙏 || 🙏 Om Hanumate Namaha 🙏</i> May courage, protection, and decisive energy remove every obstacle in your path.",
+        "ta": "🪔 <b>செவ்வாய்: 🦚 முருகப்பெருமான் அருள் 🦚 &amp; அனுமன் அருள்</b>\n<i>🙏 ஓம் சரவணபவ 🙏 || 🙏 ஓம் ஹனுமதே நமஹ 🙏</i> துணிச்சலும் பாதுகாப்பும் வெற்றியும் உங்கள் பாதையில் உள்ள அனைத்து தடைகளையும் நீக்கட்டும்.",
+        "hi": "🪔 <b>मंगलवार: 🦚 भगवान मुरुगन आशीर्वाद 🦚 &amp; हनुमान आशीर्वाद</b>\n<i>🙏 ॐ शरवणभव 🙏 || 🙏 ॐ हनुमते नमः 🙏</i> साहस, सुरक्षा और निर्णायक ऊर्जा आपके मार्ग की हर बाधा को दूर करे।",
+        "te": "🪔 <b>మంగళవారం: 🦚 సుబ్రహ్మణ్య స్వామి ఆశీస్సులు 🦚 &amp; హనుమాన్ ఆశీస్సులు</b>\n<i>🙏 ఓం శరవణభవ 🙏 || 🙏 ఓం హనుమతే నమః 🙏</i> ధైర్యం, రక్షణ మరియు నిర్ణయాత్మక శక్తి మీ మార్గంలోని ప్రతి అడ్డంకిని తొలగించాలి.",
+        "kn": "🪔 <b>ಮಂಗಳವಾರ: 🦚 ಸುಬ್ರಹ್ಮಣ್ಯ ಆಶೀರ್ವಾದ 🦚 &amp; ಹನುಮಾನ್ ಆಶೀರ್ವಾದ</b>\n<i>🙏 ಓಂ ಶರವಣಭವ 🙏 || 🙏 ಓಂ ಹನುಮತೇ ನಮಃ 🙏</i> ಧೈರ್ಯ, ರಕ್ಷಣೆ ಮತ್ತು ದೃಢ ಶಕ್ತಿ ನಿಮ್ಮ ಹಾದಿಯ ಪ್ರತಿಯೊಂದು ಅಡೆತಡೆಯನ್ನು ನಿವಾರಿಸಲಿ.",
+        "ml": "🪔 <b>ചൊവ്വ: 🦚 സുബ്രഹ്മണ്യ സ്വാമി അനുഗ്രഹം 🦚 &amp; ഹനുമാൻ അനുഗ്രഹം</b>\n<i>🙏 ഓം ശരവണഭവ 🙏 || 🙏 ഓം ഹനുമതേ നമഃ 🙏</i> ധൈര്യവും സംരക്ഷണവും നിശ്ചയദാർഢ്യവും നിങ്ങളുടെ പാതയിലെ എല്ലാ തടസ്സങ്ങളും നീക്കട്ടെ.",
     },
     "WED": {
-        "en": "🪔 <b>Wednesday — Lord Vishnu &amp; Krishna Blessing:</b>\n<i>Om Namo Bhagavate Vasudevaya</i> — May wisdom, harmony, and prosperous progress guide every decision today.",
-        "ta": "🪔 <b>புதன் — ஸ்ரீமன் நாராயணன் &amp; கிருஷ்ணர் அருள்:</b>\n<i>ஓம் நமோ பகவதே வாசுதேவாய</i> — விவேகமும் நல்லிணக்கமும் வளமும் இன்று உங்களை வழிநடத்தட்டும்.",
-        "hi": "🪔 <b>बुधवार — भगवान विष्णु एवं श्रीकृष्ण आशीर्वाद:</b>\n<i>ॐ नमो भगवते वासुदेवाय</i> — विवेक, सामंजस्य और समृद्धि आज आपके हर निर्णय का मार्गदर्शन करे।",
-        "te": "🪔 <b>బుధవారం — శ్రీ మహావిష్ణువు &amp; శ్రీకృష్ణుని ఆశీస్సులు:</b>\n<i>ఓం నమో భగవతే వాసుదేవాయ</i> — వివేకం, సామరస్యం మరియు శ్రేయస్సు నేడు మిమ్మల్ని నడిపించాలి.",
-        "kn": "🪔 <b>ಬುಧವಾರ — ಶ್ರೀ ಮಹಾವಿಷ್ಣು &amp; ಶ್ರೀಕೃಷ್ಣನ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮೋ ಭಗವತೇ ವಾಸುದೇವಾಯ</i> — ವಿವೇಕ, ಸಾಮರಸ್ಯ ಮತ್ತು ಸಮೃದ್ಧಿ ಇಂದು ನಿಮ್ಮನ್ನು ಮುನ್ನಡೆಸಲಿ.",
-        "ml": "🪔 <b>ബുധൻ — മഹാവിഷ്ണു &amp; ശ്രീകൃഷ്ണ അനുഗ്രഹം:</b>\n<i>ഓം നമോ ഭഗവതേ വാസുദേവായ</i> — വിവേകവും ഐക്യവും ഐശ്വര്യവും ഇന്ന് നിങ്ങളെ നയിക്കട്ടെ.",
+        "en": "🪔 <b>Wednesday: 🥟 Lord Vinayagar Blessing 🥟 🪈 Krishna Blessing 🪈</b>\n<i>🙏 Om Gam Ganapataye Namaha 🙏 || 🙏 Om Namo Bhagavate Vasudevaya 🙏</i> May wisdom, harmony, and prosperous progress guide every decision today.",
+        "ta": "🪔 <b>புதன்: 🥟 விநாயகப் பெருமான் அருள் 🥟 🪈 கிருஷ்ணர் அருள் 🪈</b>\n<i>🙏 ஓம் கம் கணபதயே நமஹ 🙏 || 🙏 ஓம் நமோ பகவதே வாசுதேவாய 🙏</i> விவேகமும் நல்லிணக்கமும் வளமான முன்னேற்றமும் இன்று உங்கள் ஒவ்வொரு முடிவையும் வழிநடத்தட்டும்.",
+        "hi": "🪔 <b>बुधवार: 🥟 भगवान विनायक आशीर्वाद 🥟 🪈 श्रीकृष्ण आशीर्वाद 🪈</b>\n<i>🙏 ॐ गं गणपतये नमः 🙏 || 🙏 ॐ नमो भगवते वासुदेवाय 🙏</i> विवेक, सामंजस्य और समृद्ध प्रगति आज आपके हर निर्णय का मार्गदर्शन करे।",
+        "te": "🪔 <b>బుధవారం: 🥟 వినాయక స్వామి ఆశీస్సులు 🥟 🪈 శ్రీకృష్ణుని ఆశీస్సులు 🪈</b>\n<i>🙏 ఓం గం గణపతయే నమః 🙏 || 🙏 ఓం నమో భగవతే వాసుదేవాయ 🙏</i> వివేకం, సామరస్యం మరియు శ్రేయస్సు నేడు మీ ప్రతి నిర్ణయాన్ని నడిపించాలి.",
+        "kn": "🪔 <b>ಬುಧವಾರ: 🥟 ವಿನಾಯಕ ಆಶೀರ್ವಾದ 🥟 🪈 ಶ್ರೀಕೃಷ್ಣ ಆಶೀರ್ವಾದ 🪈</b>\n<i>🙏 ಓಂ ಗಂ ಗಣಪತಯೇ ನಮಃ 🙏 || 🙏 ಓಂ ನಮೋ ಭಗವತೇ ವಾಸುದೇವಾಯ 🙏</i> ವಿವೇಕ, ಸಾಮರಸ್ಯ ಮತ್ತು ಸಮೃದ್ಧ ಪ್ರಗತಿ ಇಂದು ನಿಮ್ಮ ಪ್ರತಿಯೊಂದು ನಿರ್ಧಾರವನ್ನು ಮುನ್ನಡೆಸಲಿ.",
+        "ml": "🪔 <b>ബുധൻ: 🥟 വിനായക അനുഗ്രഹം 🥟 🪈 ശ്രീകൃഷ്ണ അനുഗ്രഹം 🪈</b>\n<i>🙏 ഓം ഗം ഗണപതയേ നമഃ 🙏 || 🙏 ഓം നമോ ഭഗവതേ വാസുദേവായ 🙏</i> വിവേകവും ഐക്യവും ഐശ്വര്യപൂർണ്ണമായ പുരോഗതിയും ഇന്ന് നിങ്ങളുടെ ഓരോ തീരുമാനത്തെയും നയിക്കട്ടെ.",
     },
     "THU": {
-        "en": "🪔 <b>Thursday — Sri Dakshinamurthy &amp; Guru Blessing:</b>\n<i>Om Gurave Namaha</i> — May divine grace illuminate your intellect and bring wise counsel into your day.",
-        "ta": "🪔 <b>வியாழன் — ஸ்ரீ தட்சிணாமூர்த்தி &amp; குரு அருள்:</b>\n<i>ஓம் குரவே நமஹ</i> — தெய்வீக அருள் உங்கள் அறிவையும் நல்வழியையும் ஒளிரச் செய்யட்டும்.",
-        "hi": "🪔 <b>गुरुवार — श्री दक्षिणामूर्ति एवं गुरु आशीर्वाद:</b>\n<i>ॐ गुरवे नमः</i> — गुरु कृपा से आपकी बुद्धि प्रकाशित हो और हर कार्य में शुभता आए।",
-        "te": "🪔 <b>గురువారం — శ్రీ దక్షిణామూర్తి &amp; గురు ఆశీస్సులు:</b>\n<i>ఓం గురవే నమః</i> — గురు కృపతో మీ బుద్ధి వికసించి శుభ ఫలితాలు కలగాలి.",
-        "kn": "🪔 <b>ಗುರುವಾರ — ಶ್ರೀ ದಕ್ಷಿಣಾಮೂರ್ತಿ &amp; ಗುರು ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಗುರವೇ ನಮಃ</i> — ಗುರು ಕೃಪೆಯಿಂದ ನಿಮ್ಮ ಬುದ್ಧಿ ಪ್ರಕಾಶಿಸಿ ಶುಭವಾಗಲಿ.",
-        "ml": "🪔 <b>വ്യാഴം — ശ്രീ ദക്ഷിണാമൂർത്തി &amp; ഗുരു അനുഗ്രഹം:</b>\n<i>ഓം ഗുരവേ നമഃ</i> — ഗുരു കൃപയാൽ നിങ്ങളുടെ ബുദ്ധി പ്രകാശിക്കട്ടെ.",
+        "en": "🪔 <b>Thursday: 🙏 Lord Vishnu Blessing 🙏 📜 Sri Dakshinamurthy Blessing 📜</b>\n<i>🙏 Om Namo Narayanaya 🙏 || 🙏 Om Dakshinamurtaye Namaha 🙏</i> May divine grace illuminate your intellect and bring wise counsel into your day.",
+        "ta": "🪔 <b>வியாழன்: 🙏 மகாவிஷ்ணு அருள் 🙏 📜 ஸ்ரீ தட்சிணாமூர்த்தி அருள் 📜</b>\n<i>🙏 ஓம் நமோ நாராயணாய 🙏 || 🙏 ஓம் தட்சிணாமூர்த்தயே நமஹ 🙏</i> தெய்வீக அருள் உங்கள் அறிவை ஒளிரச் செய்து இன்று நல்வழி காட்டட்டும்.",
+        "hi": "🪔 <b>गुरुवार: 🙏 भगवान विष्णु आशीर्वाद 🙏 📜 श्री दक्षिणामूर्ति आशीर्वाद 📜</b>\n<i>🙏 ॐ नमो नारायणाय 🙏 || 🙏 ॐ दक्षिणामूर्तये नमः 🙏</i> दिव्य कृपा आपकी बुद्धि को प्रकाशित करे और आपके दिन में सद्बुद्धि लाए।",
+        "te": "🪔 <b>గురువారం: 🙏 శ్రీ మహావిష్ణువు ఆశీస్సులు 🙏 📜 శ్రీ దక్షిణామూర్తి ఆశీస్సులు 📜</b>\n<i>🙏 ఓం నమో నారాయణాయ 🙏 || 🙏 ఓం దక్షిణామూర్తయే నమః 🙏</i> దైవ కృప మీ బుద్ధిని ప్రకాశింపజేసి నేడు సద్బుద్ధిని ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಗುರುವಾರ: 🙏 ಶ್ರೀ ಮಹಾವಿಷ್ಣು ಆಶೀರ್ವಾದ 🙏 📜 ಶ್ರೀ ದಕ್ಷಿಣಾಮೂರ್ತಿ ಆಶೀರ್ವಾದ 📜</b>\n<i>🙏 ಓಂ ನಮೋ ನಾರಾಯಣಾಯ 🙏 || 🙏 ಓಂ ದಕ್ಷಿಣಾಮೂರ್ತಯೇ ನಮಃ 🙏</i> ದೈವ ಕೃಪೆ ನಿಮ್ಮ ಬುದ್ಧಿಯನ್ನು ಬೆಳಗಿಸಿ ಇಂದು ಸನ್ಮಾರ್ಗ ತೋರಲಿ.",
+        "ml": "🪔 <b>വ്യാഴം: 🙏 മഹാവിഷ്ണു അനുഗ്രഹം 🙏 📜 ശ്രീ ദക്ഷിണാമൂർത്തി അനുഗ്രഹം 📜</b>\n<i>🙏 ഓം നമോ നാരായണായ 🙏 || 🙏 ഓം ദക്ഷിണാമൂർത്തയേ നമഃ 🙏</i> ദിവ്യാനുഗ്രഹം നിങ്ങളുടെ ബുദ്ധിയെ പ്രകാശിപ്പിക്കുകയും ഇന്ന് നല്ല ഉപദേശം നൽകുകയും ചെയ്യട്ടെ.",
     },
     "FRI": {
-        "en": "🪔 <b>Friday — Goddess Mahalakshmi &amp; Parashakti Blessing:</b>\n<i>Om Shreem Mahalakshmyai Namaha</i> — May abundance, grace, and family well-being fill your home today.",
-        "ta": "🪔 <b>வெள்ளி — ஸ்ரீ மகாலட்சுமி &amp; பராசக்தி அருள்:</b>\n<i>ஓம் ஸ்ரீம் மகாலட்சுமியை நமஹ</i> — ஐஸ்வர்யமும் அருளும் குடும்ப நலமும் இன்று உங்கள் இல்லத்தில் நிறையட்டும்.",
-        "hi": "🪔 <b>शुक्रवार — माँ महालक्ष्मी एवं पराशक्ति आशीर्वाद:</b>\n<i>ॐ श्रीं महालक्ष्म्यै नमः</i> — सुख, समृद्धि और सौभाग्य से आपका घर-आँगन आलोकित रहे।",
-        "te": "🪔 <b>శుక్రవారం — శ్రీ మహాలక్ష్మి &amp; పరాశక్తి ఆశీస్సులు:</b>\n<i>ఓం శ్రీం మహాలక్ష్మ్యై నమః</i> — ఐశ్వర్యం, అనుగ్రహం మరియు కుటుంబ సౌభాగ్యం నేడు మీ ఇంట వెల్లివిరియాలి.",
-        "kn": "🪔 <b>ಶುಕ್ರವಾರ — ಶ್ರೀ ಮಹಾಲಕ್ಷ್ಮಿ &amp; ಪರಾಶಕ್ತಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಶ್ರೀಂ ಮಹಾಲಕ್ಷ್ಮ್ಯೈ ನಮಃ</i> — ಐಶ್ವರ್ಯ, ಅನುಗ್ರಹ ಮತ್ತು ಕುಟುಂಬದ ಸೌಭಾಗ್ಯ ಇಂದು ನಿಮ್ಮದಾಗಲಿ.",
-        "ml": "🪔 <b>വെള്ളി — ശ്രീ മഹാലക്ഷ്മി &amp; പരാശക്തി അനുഗ്രഹം:</b>\n<i>ഓം ശ്രീം മഹാലക്ഷ്മ്യൈ നമഃ</i> — ഐശ്വര്യവും അനുഗ്രഹവും കുടുംബസൗഖ്യവും ഇന്ന് നിങ്ങളുടെ ഭവനത്തിൽ നിറയട്ടെ.",
+        "en": "🪔 <b>Friday: 🪷 Goddess Mahalakshmi Blessing 🪷 🔱 Parashakti Blessing 🔱</b>\n<i>🙏 Om Dum Durgayei Namaha 🙏 || 🙏 Om Shreem Mahalakshmyai Namaha 🙏</i> May abundance, grace, and family well-being fill your home today.",
+        "ta": "🪔 <b>வெள்ளி: 🪷 ஸ்ரீ மகாலட்சுமி அருள் 🪷 🔱 பராசக்தி அருள் 🔱</b>\n<i>🙏 ஓம் தும் துர்காயை நமஹ 🙏 || 🙏 ஓம் ஸ்ரீம் மகாலட்சுமியை நமஹ 🙏</i> ஐஸ்வர்யமும் அருளும் குடும்ப நலமும் இன்று உங்கள் இல்லத்தில் நிறையட்டும்.",
+        "hi": "🪔 <b>शुक्रवार: 🪷 देवी महालक्ष्मी आशीर्वाद 🪷 🔱 पराशक्ति आशीर्वाद 🔱</b>\n<i>🙏 ॐ दुं दुर्गायै नमः 🙏 || 🙏 ॐ श्रीं महालक्ष्म्यै नमः 🙏</i> समृद्धि, कृपा और पारिवारिक कल्याण आज आपके घर को आलोकित करें।",
+        "te": "🪔 <b>శుక్రవారం: 🪷 శ్రీ మహాలక్ష్మి ఆశీస్సులు 🪷 🔱 పరాశక్తి ఆశీస్సులు 🔱</b>\n<i>🙏 ఓం దుం దుర్గాయై నమః 🙏 || 🙏 ఓం శ్రీం మహాలక్ష్మ్యై నమః 🙏</i> ఐశ్వర్యం, అనుగ్రహం మరియు కుటుంబ శ్రేయస్సు నేడు మీ ఇంట నిండాలి.",
+        "kn": "🪔 <b>ಶುಕ್ರವಾರ: 🪷 ಶ್ರೀ ಮಹಾಲಕ್ಷ್ಮಿ ಆಶೀರ್ವಾದ 🪷 🔱 ಪರಾಶಕ್ತಿ ಆಶೀರ್ವಾದ 🔱</b>\n<i>🙏 ಓಂ ದುಂ ದುರ್ಗಾಯೈ ನಮಃ 🙏 || 🙏 ಓಂ ಶ್ರೀಂ ಮಹಾಲಕ್ಷ್ಮ್ಯೈ ನಮಃ 🙏</i> ಸಮೃದ್ಧಿ, ಅನುಗ್ರಹ ಮತ್ತು ಕುಟುಂಬದ ಯೋಗಕ್ಷೇಮ ಇಂದು ನಿಮ್ಮ ಮನೆಯನ್ನು ತುಂಬಲಿ.",
+        "ml": "🪔 <b>വെള്ളി: 🪷 ശ്രീ മഹാലക്ഷ്മി അനുഗ്രഹം 🪷 🔱 പരാശക്തി അനുഗ്രഹം 🔱</b>\n<i>🙏 ഓം ദും ദുർഗ്ഗായൈ നമഃ 🙏 || 🙏 ഓം ശ്രീം മഹാലക്ഷ്മ്യൈ നമഃ 🙏</i> ഐശ്വര്യവും അനുഗ്രഹവും കുടുംബക്ഷേമവും ഇന്ന് നിങ്ങളുടെ ഭവനത്തിൽ നിറയട്ടെ.",
     },
     "SAT": {
-        "en": "🪔 <b>Saturday — Lord Venkateswara (Thirumal) Blessing:</b>\n<i>Om Namo Venkatesaya</i> — May Govinda's compassion steady your efforts and bless your perseverance with lasting peace.",
-        "ta": "🪔 <b>சனி — ஸ்ரீ வெங்கடேசப் பெருமாள் அருள்:</b>\n<i>ஓம் நமோ வெங்கடேசாய</i> — ஏழுமலையானின் கருணை உங்கள் முயற்சிகளுக்கு நிலையான வெற்றியையும் அமைதியையும் தரட்டும்.",
-        "hi": "🪔 <b>शनिवार — भगवान वेंकटेश्वर (तिरुमल) आशीर्वाद:</b>\n<i>ॐ नमो वेंकटेशाय</i> — प्रभु गोविंद की कृपा आपके परिश्रम को स्थिरता और शांति प्रदान करे।",
-        "te": "🪔 <b>శనివారం — శ్రీ వేంకటేశ్వర స్వామి ఆశీస్సులు:</b>\n<i>ఓం నమో వేంకటేశాయ</i> — శ్రీనివాసుని కరుణ మీ ప్రయత్నాలకు స్థిరమైన విజయాన్ని, శాంతిని ఇవ్వాలి.",
-        "kn": "🪔 <b>ಶನಿವಾರ — ಶ್ರೀ ವೆಂಕಟೇಶ್ವರ ಸ್ವಾಮಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮೋ ವೆಂಕಟೇಶಾಯ</i> — ಶ್ರೀನಿವಾಸನ ಕರುಣೆ ನಿಮ್ಮ ಪ್ರಯತ್ನಗಳಿಗೆ ಸ್ಥಿರವಾದ ಯಶಸ್ಸು ಮತ್ತು ಶಾಂತಿಯನ್ನು ನೀಡಲಿ.",
-        "ml": "🪔 <b>ശനി — ശ്രീ വെങ്കടേശ്വര സ്വാമി അനുഗ്രഹം:</b>\n<i>ഓം നമോ വെങ്കടേശായ</i> — ഭഗവാൻ ശ്രീനിവാസന്റെ കരുണ നിങ്ങളുടെ പരിശ്രമങ്ങൾക്ക് വിജയവും സമാധാനവും നൽകട്ടെ.",
+        "en": "🪔 <b>Saturday: 🙏 Lord Venkateswara Blessing 🙏</b>\n<i>🙏 Om Namo Venkatesaya 🙏</i> May Govinda's compassion steady your efforts and bless your perseverance with lasting peace.",
+        "ta": "🪔 <b>சனி: 🙏 ஸ்ரீ வெங்கடேசப் பெருமாள் அருள் 🙏</b>\n<i>🙏 ஓம் நமோ வெங்கடேசாய 🙏</i> கோவிந்தனின் கருணை உங்கள் முயற்சிகளை உறுதிப்படுத்தி நிலையான அமைதியைத் தரட்டும்.",
+        "hi": "🪔 <b>शनिवार: 🙏 भगवान वेंकटेश्वर आशीर्वाद 🙏</b>\n<i>🙏 ॐ नमो वेंकटेशाय 🙏</i> गोविंद की करुणा आपके प्रयासों को स्थिरता दे और आपके धैर्य को स्थायी शांति प्रदान करे।",
+        "te": "🪔 <b>శనివారం: 🙏 శ్రీ వేంకటేశ్వర స్వామి ఆశీస్సులు 🙏</b>\n<i>🙏 ఓం నమో వేంకటేశాయ 🙏</i> గోవిందుని కరుణ మీ ప్రయత్నాలకు స్థిరత్వాన్ని ఇచ్చి శాశ్వత శాంతిని ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಶನಿವಾರ: 🙏 ಶ್ರೀ ವೆಂಕಟೇಶ್ವರ ಆಶೀರ್ವಾದ 🙏</b>\n<i>🙏 ಓಂ ನಮೋ ವೆಂಕಟೇಶಾಯ 🙏</i> ಗೋವಿಂದನ ಕರುಣೆ ನಿಮ್ಮ ಪ್ರಯತ್ನಗಳನ್ನು ಸ್ಥಿರಗೊಳಿಸಿ ಶಾಶ್ವತ ಶಾಂತಿಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ശനി: 🙏 ശ്രീ വെങ്കടേശ്വര അനുഗ്രഹം 🙏</b>\n<i>🙏 ഓം നമോ വെങ്കടേശായ 🙏</i> ഗോവിന്ദന്റെ കരുണ നിങ്ങളുടെ പരിശ്രമങ്ങൾക്ക് സ്ഥിരതയും ശാശ്വത സമാധാനവും നൽകട്ടെ.",
     },
     "SUN": {
-        "en": "🪔 <b>Sunday — Lord Surya Narayana Blessing:</b>\n<i>Om Suryaya Namaha</i> — May the radiant grace of Surya Narayana bless you with vitality, good health, and clarity.",
-        "ta": "🪔 <b>ஞாயிறு — ஸ்ரீ சூரிய நாராயணர் அருள்:</b>\n<i>ஓம் சூர்யாய நமஹ</i> — சூரிய பகவானின் அருள் உங்களுக்கு ஆரோக்கியமும் புத்துணர்ச்சியும் தெளிவும் தரட்டும்.",
-        "hi": "🪔 <b>रविवार — भगवान सूर्यनारायण आशीर्वाद:</b>\n<i>ॐ सूर्याय नमः</i> — भगवान सूर्य की तेजस्वी कृपा आपको उत्तम स्वास्थ्य, ऊर्जा और स्पष्टता प्रदान करे।",
-        "te": "🪔 <b>ఆదివారం — శ్రీ సూర్యనారాయణ స్వామి ఆశీస్సులు:</b>\n<i>ఓం సూర్యాయ నమః</i> — సూర్య భగవానుని అనుగ్రహం మీకు ఆరోగ్యం, తేజస్సు మరియు స్పష్టతను ప్రసాదించాలి.",
-        "kn": "🪔 <b>ಭಾನುವಾರ — ಶ್ರೀ ಸೂರ್ಯನಾರಾಯಣ ಸ್ವಾಮಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಸೂರ್ಯಾಯ ನಮಃ</i> — ಸೂರ್ಯ ಭಗವಾನನ ಕೃಪೆ ನಿಮಗೆ ಆರೋಗ್ಯ, ಚೈತನ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟತೆಯನ್ನು ನೀಡಲಿ.",
-        "ml": "🪔 <b>ഞായർ — ശ്രീ സൂര്യനാരായണ സ്വാമി അനുഗ്രഹം:</b>\n<i>ഓം സൂര്യായ നമഃ</i> — സൂര്യഭഗവാന്റെ അനുഗ്രഹം നിങ്ങൾക്ക് ആരോഗ്യവും ഉന്മേഷവും വ്യക്തതയും നൽകട്ടെ.",
+        "en": "🪔 <b>Sunday: ☀️ 🙏 Lord Surya Narayana Blessing 🙏 ☀️</b>\n<i>🙏 Om Suryaya Namaha 🙏</i> May the radiant grace of Surya Narayana bless you with vitality, good health, and clarity.",
+        "ta": "🪔 <b>ஞாயிறு: ☀️ 🙏 ஸ்ரீ சூரிய நாராயணர் அருள் 🙏 ☀️</b>\n<i>🙏 ஓம் சூர்யாய நமஹ 🙏</i> சூரிய நாராயணரின் ஒளிமயமான அருள் உங்களுக்கு ஆரோக்கியமும் புத்துணர்ச்சியும் தெளிவும் தரட்டும்.",
+        "hi": "🪔 <b>रविवार: ☀️ 🙏 भगवान सूर्यनारायण आशीर्वाद 🙏 ☀️</b>\n<i>🙏 ॐ सूर्याय नमः 🙏</i> भगवान सूर्यनारायण की तेजस्वी कृपा आपको स्फूर्ति, उत्तम स्वास्थ्य और स्पष्टता प्रदान करे।",
+        "te": "🪔 <b>ఆదివారం: ☀️ 🙏 శ్రీ సూర్యనారాయణ ఆశీస్సులు 🙏 ☀️</b>\n<i>🙏 ఓం సూర్యాయ నమః 🙏</i> సూర్యనారాయణుని తేజోమయ అనుగ్రహం మీకు ఉత్సాహం, ఆరోగ్యం మరియు స్పష్టతను ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಭಾನುವಾರ: ☀️ 🙏 ಶ್ರೀ ಸೂರ್ಯನಾರಾಯಣ ಆಶೀರ್ವಾದ 🙏 ☀️</b>\n<i>🙏 ಓಂ ಸೂರ್ಯಾಯ ನಮಃ 🙏</i> ಸೂರ್ಯನಾರಾಯಣನ ತೇಜಸ್ವಿ ಕೃಪೆ ನಿಮಗೆ ಚೈತನ್ಯ, ಉತ್ತಮ ಆರೋಗ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟತೆಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ഞായർ: ☀️ 🙏 ശ്രീ സൂര്യനാരായണ അനുഗ്രഹം 🙏 ☀️</b>\n<i>🙏 ഓം സൂര്യായ നമഃ 🙏</i> സൂര്യനാരായണന്റെ തേജസ്സാർന്ന അനുഗ്രഹം നിങ്ങൾക്ക് ഊർജ്ജവും ആരോഗ്യവും വ്യക്തതയും നൽകട്ടെ.",
     },
 }
 
@@ -793,7 +1227,7 @@ RASI_DISPLAY_NAMES: Dict[str, Dict[str, str]] = {
     "meenam": {"en": "Pisces", "ta": "மீனம்", "hi": "मीन", "te": "మీనం", "kn": "ಮೀನ", "ml": "മീനം"},
 }
 
-RASI_SYMBOLS: Dict[str, tuple[str, str]] = {
+RASI_SYMBOLS: Dict[str, Tuple[str, str]] = {
     "mesham": ("🐏", "♈"),
     "rishabam": ("🐂", "♉"),
     "mithunam": ("👯", "♊"),
@@ -1196,13 +1630,17 @@ RASI_SPECIFIC_POINTS: Dict[str, Dict[str, List[str]]] = {
 }
 
 
-def format_rasi_wow_block(rasi_code: str, lang: str) -> str:
+def format_rasi_header_line(rasi_code: str, lang: str) -> str:
     rasi_name = (
         RASI_DISPLAY_NAMES.get(rasi_code, {}).get(lang)
         or RASI_DISPLAY_NAMES.get(rasi_code, {}).get("en", rasi_code.title())
     )
-    emblem, glyph = RASI_SYMBOLS.get(rasi_code, ("✨", ""))
-    symbol_header = f"{rasi_name} {emblem} {glyph}".strip()
+    emblem, glyph = RASI_SYMBOLS.get(rasi_code, ("✨", "🔮"))
+    return f"• <b>{emblem}/{glyph} {rasi_name}:</b>"
+
+
+def format_rasi_wow_block(rasi_code: str, lang: str) -> str:
+    header_line = format_rasi_header_line(rasi_code, lang)
     points = (
         RASI_SPECIFIC_POINTS.get(rasi_code, {}).get(lang)
         or RASI_SPECIFIC_POINTS.get(rasi_code, {}).get("en")
@@ -1213,7 +1651,18 @@ def format_rasi_wow_block(rasi_code: str, lang: str) -> str:
         ]
     )
     numbered_lines = "\n".join(f"{idx}. {line}" for idx, line in enumerate(points, start=1))
-    return f"• <b>{symbol_header}:</b>\n{numbered_lines}"
+    return f"{header_line}\n{numbered_lines}"
+
+
+def _normalize_rasi_body_header(raw_body: str, rasi_code: str, lang: str) -> str:
+    standard_header = format_rasi_header_line(rasi_code, lang)
+    lines = (raw_body or "").strip().splitlines()
+    if not lines:
+        return format_rasi_wow_block(rasi_code, lang)
+    if lines[0].lstrip().startswith("•"):
+        lines[0] = standard_header
+        return "\n".join(lines)
+    return f"{standard_header}\n" + "\n".join(lines)
 
 
 AUSPICIOUS_HEADERS = {
@@ -1236,7 +1685,210 @@ WEATHER_HEADERS = {
 
 
 # ---------------------------------------------------------------------------
-# 3. Gold & Silver Rates ([As of DATE]) — Sheet Override + Safe Fallback
+# 3. Locality/City Weather Telemetry (Geocoding + Open-Meteo Forecast)
+# ---------------------------------------------------------------------------
+WMO_WEATHER_LABELS: Dict[int, Dict[str, str]] = {
+    0: {"en": "Clear sky", "ta": "தெளிவான வானம்", "hi": "साफ आसमान", "te": "నిర్మలమైన ఆకాశం", "kn": "ಸ್ಪಷ್ಟ ಆಕಾಶ", "ml": "തെളിഞ്ഞ ആകാശം"},
+    1: {"en": "Mainly clear", "ta": "பெரும்பாலும் தெளிவான வானம்", "hi": "मुख्यतः साफ", "te": "ప్రధానంగా నిర్మలం", "kn": "ಮುಖ್ಯವಾಗಿ ಸ್ಪಷ್ಟ", "ml": "പ്രധാനമായും തെളിഞ്ഞത്"},
+    2: {"en": "Partly cloudy", "ta": "லேசான மேகமூட்டம்", "hi": "आंशिक बादल", "te": "పాక్షిక మేఘావృతం", "kn": "ಭಾಗಶಃ ಮೋಡ", "ml": "ഭാഗികമായി മേഘാവൃതം"},
+    3: {"en": "Overcast", "ta": "மேகமூட்டமான வானிலை", "hi": "घने बादल", "te": "మేఘావృతం", "kn": "ಮೋಡ ಕವಿದ ವಾತಾವರಣ", "ml": "മേഘാവൃതം"},
+    45: {"en": "Morning mist/fog", "ta": "காலை பனிமூட்டம்", "hi": "सुबह का कोहरा", "te": "ఉదయపు పొగమంచు", "kn": "ಮುಂಜಾನೆ ಮಂಜು", "ml": "പ്രഭാത മൂടൽമഞ്ഞ്"},
+    51: {"en": "Light drizzle", "ta": "லேசான தூறல்", "hi": "हल्की फुहार", "te": "తేలికపాటి చినుకులు", "kn": "ತುಂತುರು ಮಳೆ", "ml": "ചെറിയ ചാറ്റൽമഴ"},
+    61: {"en": "Light rain", "ta": "லேசான மழை", "hi": "हल्की बारिश", "te": "తేలికపాటి వర్షం", "kn": "ಸಾಧಾರಣ ಮಳೆ", "ml": "ചെറിയ മഴ"},
+    63: {"en": "Moderate rain", "ta": "மிதமான மழை", "hi": "मध्यम बारिश", "te": "మోస్తరు వర్షం", "kn": "ಮಧ್ಯಮ ಮಳೆ", "ml": "മിതമായ മഴ"},
+    80: {"en": "Passing showers", "ta": "விட்டுவிட்டு மழை", "hi": "बौछारें", "te": "జల్లులు", "kn": "ಮಳೆ ತುಂತುರು", "ml": "മഴച്ചാറ്റൽ"},
+    95: {"en": "Thunderstorm alert", "ta": "இடியுடன் கூடிய மழை", "hi": "गरज के साथ बारिश", "te": "ఉరుములతో కూడిన వర్షం", "kn": "ಗುಡುಗು ಸಹಿತ ಮಳೆ", "ml": "ഇടിമിന്നലോടുകൂടിയ മഴ"},
+}
+
+
+def _describe_wmo_code(code: int, lang: str) -> str:
+    bucket = 0
+    if code in WMO_WEATHER_LABELS:
+        bucket = code
+    elif code in (45, 48):
+        bucket = 45
+    elif 51 <= code <= 57:
+        bucket = 51
+    elif code in (61, 66, 80):
+        bucket = 61
+    elif code in (63, 65, 67, 81, 82):
+        bucket = 63
+    elif code >= 95:
+        bucket = 95
+    elif code == 3:
+        bucket = 3
+    elif code in (1, 2):
+        bucket = 2
+    return WMO_WEATHER_LABELS[bucket].get(lang) or WMO_WEATHER_LABELS[bucket]["en"]
+
+
+async def ensure_locality_geocode_schema(conn: asyncpg.Connection) -> None:
+    await conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS locality_geocode_cache (
+            locality_key VARCHAR(160) PRIMARY KEY,
+            raw_label TEXT NOT NULL,
+            resolved_name TEXT,
+            latitude DOUBLE PRECISION NOT NULL,
+            longitude DOUBLE PRECISION NOT NULL,
+            admin_state TEXT,
+            updated_at TIMESTAMPTZ DEFAULT NOW()
+        );
+        """
+    )
+
+
+async def geocode_locality_cached(
+    conn: asyncpg.Connection,
+    session: aiohttp.ClientSession,
+    raw_loc: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> Tuple[float, float, Optional[str]]:
+    loc_key = normalize_locality_key(raw_loc)
+    cached = await conn.fetchrow(
+        """
+        SELECT latitude, longitude, admin_state
+        FROM locality_geocode_cache
+        WHERE locality_key = $1;
+        """,
+        loc_key,
+    )
+    if cached:
+        return float(cached["latitude"]), float(cached["longitude"]), cached["admin_state"]
+
+    parts = [p.strip() for p in (raw_loc or "Chennai").split(",") if p.strip()]
+    queries: List[str] = []
+    if len(parts) >= 2:
+        queries.append(f"{parts[0]}, {parts[-1]}, India")
+        queries.append(f"{parts[-1]}, India")
+    elif parts:
+        queries.append(f"{parts[0]}, India")
+
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    admin_state: Optional[str] = None
+    resolved_name: str = raw_loc
+    sem = semaphore or asyncio.Semaphore(8)
+
+    for q in queries:
+        try:
+            async with sem:
+                async with session.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={"name": q, "count": 1, "language": "en", "format": "json"},
+                    timeout=aiohttp.ClientTimeout(total=8),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json(content_type=None)
+                        results = data.get("results") or []
+                        if results:
+                            top = results[0]
+                            lat = float(top["latitude"])
+                            lon = float(top["longitude"])
+                            admin_state = (top.get("admin1") or "").strip() or None
+                            resolved_name = (top.get("name") or raw_loc).strip()
+                            break
+        except Exception as exc:
+            logger.debug("Open-Meteo geocode failed for '%s': %s", q, exc)
+
+    if lat is None or lon is None:
+        ck = normalize_city_key(raw_loc)
+        lat, lon = CITY_DEFAULT_COORDS.get(ck, (13.0827, 80.2707))
+
+    try:
+        await conn.execute(
+            """
+            INSERT INTO locality_geocode_cache (
+                locality_key, raw_label, resolved_name, latitude, longitude, admin_state, updated_at
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, NOW())
+            ON CONFLICT (locality_key)
+            DO UPDATE SET
+                latitude = EXCLUDED.latitude,
+                longitude = EXCLUDED.longitude,
+                admin_state = EXCLUDED.admin_state,
+                updated_at = NOW();
+            """,
+            loc_key,
+            raw_loc,
+            resolved_name,
+            lat,
+            lon,
+            admin_state,
+        )
+    except Exception as exc:
+        logger.debug("Geocode cache upsert skipped for '%s': %s", loc_key, exc)
+
+    return lat, lon, admin_state
+
+
+async def fetch_open_meteo_weather(
+    session: aiohttp.ClientSession,
+    lat: float,
+    lon: float,
+    raw_loc: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> Optional[Dict[str, str]]:
+    sem = semaphore or asyncio.Semaphore(8)
+    try:
+        async with sem:
+            async with session.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "current": "temperature_2m,weather_code",
+                    "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
+                    "timezone": "Asia/Kolkata",
+                    "forecast_days": 1,
+                },
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                if resp.status != 200:
+                    return None
+                data = await resp.json(content_type=None)
+
+        daily = data.get("daily") or {}
+        current = data.get("current") or {}
+        t_min = (daily.get("temperature_2m_min") or [None])[0]
+        t_max = (daily.get("temperature_2m_max") or [None])[0]
+        rain_prob = (daily.get("precipitation_probability_max") or [0])[0] or 0
+        w_code = int(
+            (daily.get("weather_code") or [current.get("weather_code") or 1])[0] or 1
+        )
+        if t_min is None or t_max is None:
+            return None
+
+        t_min_i = round(float(t_min))
+        t_max_i = round(float(t_max))
+        rain_i = round(float(rain_prob))
+
+        rain_labels = {
+            "en": f"Rain chance: {rain_i}%",
+            "ta": f"மழை வாய்ப்பு: {rain_i}%",
+            "hi": f"बारिश की संभावना: {rain_i}%",
+            "te": f"వర్షం అవకాశం: {rain_i}%",
+            "kn": f"ಮಳೆ ಸಾಧ್ಯತೆ: {rain_i}%",
+            "ml": f"മഴ സാധ്യത: {rain_i}%",
+        }
+        payload: Dict[str, str] = {}
+        for lang in LANGS:
+            loc_display = await localize_locality_label(
+                raw_loc, lang, session=session, semaphore=sem
+            )
+            cond_text = _describe_wmo_code(w_code, lang)
+            payload[lang] = (
+                f"{WEATHER_HEADERS[lang]}\n"
+                f"📍 {loc_display}: {t_min_i}°C – {t_max_i}°C • {cond_text} | {rain_labels[lang]}"
+            )
+        return payload
+    except Exception as exc:
+        logger.debug("Open-Meteo weather fetch failed for (%s, %s): %s", lat, lon, exc)
+        return None
+
+
+# ---------------------------------------------------------------------------
+# 4. Gold & Silver Rates ([As of DATE]) — City/State Bucket + Safe Fallback
 # ---------------------------------------------------------------------------
 def compute_bullion_as_of_date(now_ist: datetime) -> str:
     d = now_ist.date()
@@ -1247,44 +1899,113 @@ def compute_bullion_as_of_date(now_ist: datetime) -> str:
     return d.strftime("%d %b %Y")
 
 
-async def fetch_sheet_rows(session: aiohttp.ClientSession, tab_name: str) -> List[Dict[str, str]]:
+def resolve_bullion_region(raw_loc: Optional[str], admin_state: Optional[str] = None) -> str:
+    ck = normalize_city_key(raw_loc)
+    if ck in CITY_TO_BULLION_REGION:
+        return CITY_TO_BULLION_REGION[ck]
+    if admin_state:
+        st = admin_state.strip().lower()
+        if "tamil" in st:
+            return "TAMIL_NADU"
+        if "maharashtra" in st:
+            return "MAHARASHTRA"
+        if "delhi" in st:
+            return "DELHI"
+        if "karnataka" in st:
+            return "KARNATAKA"
+        if "telangana" in st:
+            return "TELANGANA"
+        if "bengal" in st:
+            return "WEST_BENGAL"
+        if "kerala" in st:
+            return "KERALA"
+        if "gujarat" in st:
+            return "GUJARAT"
+    return "INDIA"
+
+
+async def fetch_sheet_rows(
+    session: aiohttp.ClientSession,
+    tab_name: str,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> List[Dict[str, str]]:
     if not GOOGLE_SHEET_CSV_BASE_URL:
         return []
+    sem = semaphore or asyncio.Semaphore(8)
     try:
         sep = "&" if "?" in GOOGLE_SHEET_CSV_BASE_URL else "?"
         url = f"{GOOGLE_SHEET_CSV_BASE_URL}{sep}sheet={tab_name}"
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
-            resp.raise_for_status()
-            text = await resp.text()
-            return list(csv.DictReader(io.StringIO(text)))
+        async with sem:
+            async with session.get(url, timeout=aiohttp.ClientTimeout(total=15)) as resp:
+                resp.raise_for_status()
+                text = await resp.text()
+        return list(csv.DictReader(io.StringIO(text)))
     except Exception as exc:
         logger.warning("Sheet tab '%s' unavailable (%s); using built-in bank.", tab_name, exc)
         return []
 
 
-async def build_bullion_payload(session: aiohttp.ClientSession, now_ist: datetime) -> Dict[str, str]:
-    as_of_str = compute_bullion_as_of_date(now_ist)
-    g22 = "₹7,140/g"
-    g24 = "₹7,789/g"
-    silver = "₹91.50/g"
-
-    sheet_rows = await fetch_sheet_rows(session, "Bullion_Rates")
-    if sheet_rows:
-        latest = sheet_rows[-1]
-        g22 = (latest.get("gold_22k") or g22).strip()
-        g24 = (latest.get("gold_24k") or g24).strip()
-        silver = (latest.get("silver") or silver).strip()
-        if (latest.get("as_of_date") or "").strip():
-            as_of_str = latest["as_of_date"].strip()
-
+def format_bullion_payload(
+    g22: str,
+    g24: str,
+    silver: str,
+    as_of_str: str,
+    region_key: str = "INDIA",
+) -> Dict[str, Any]:
+    region_names = BULLION_REGION_LABELS.get(region_key) or BULLION_REGION_LABELS["INDIA"]
     return {
-        "en": f"🟡 <b>Gold Rate ⚪️ Silver Rate [As of {as_of_str}]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ Silver: {silver}",
-        "ta": f"🟡 <b>தங்கம் விலை ⚪️ வெள்ளி விலை [{as_of_str} நிலவரப்படி]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ வெள்ளி: {silver}",
-        "hi": f"🟡 <b>सोना भाव ⚪️ चांदी भाव [{as_of_str} तक]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ चांदी: {silver}",
-        "te": f"🟡 <b>బంగారం ధర ⚪️ వెండి ధర [{as_of_str} నాటికి]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ వెండి: {silver}",
-        "kn": f"🟡 <b>ಚಿನ್ನ ದರ ⚪️ ಬೆಳ್ಳಿ ದರ [{as_of_str} ರಂತೆ]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ ಬೆಳ್ಳಿ: {silver}",
-        "ml": f"🟡 <b>സ്വർണ്ണ നിരക്ക് ⚪️ വെള്ളി നിരക്ക് [{as_of_str} പ്രകാരം]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ വെള്ളി: {silver}",
+        "region_key": region_key,
+        "gold_22k": g22,
+        "gold_24k": g24,
+        "silver": silver,
+        "as_of_date": as_of_str,
+        "en": f"🟡 <b>Gold Rate ⚪️ Silver Rate [{region_names['en']} • As of {as_of_str}]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ Silver: {silver}",
+        "ta": f"🟡 <b>தங்கம் விலை ⚪️ வெள்ளி விலை [{region_names['ta']} • {as_of_str} நிலவரப்படி]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ வெள்ளி: {silver}",
+        "hi": f"🟡 <b>सोना भाव ⚪️ चांदी भाव [{region_names['hi']} • {as_of_str} तक]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ चांदी: {silver}",
+        "te": f"🟡 <b>బంగారం ధర ⚪️ వెండి ధర [{region_names['te']} • {as_of_str} నాటికి]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ వెండి: {silver}",
+        "kn": f"🟡 <b>ಚಿನ್ನ ದರ ⚪️ ಬೆಳ್ಳಿ ದರ [{region_names['kn']} • {as_of_str} ರಂತೆ]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ ಬೆಳ್ಳಿ: {silver}",
+        "ml": f"🟡 <b>സ്വർണ്ണ നിരക്ക് ⚪️ വെള്ളി നിരക്ക് [{region_names['ml']} • {as_of_str} പ്രകാരം]:</b>\n22K: {g22} | 24K: {g24} | ⚪️ വെള്ളി: {silver}",
     }
+
+
+async def build_bullion_payloads_by_region(
+    session: aiohttp.ClientSession,
+    now_ist: datetime,
+    regions: Set[str],
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> Dict[str, Dict[str, Any]]:
+    as_of_str = compute_bullion_as_of_date(now_ist)
+    default_g22 = "₹7,140/g"
+    default_g24 = "₹7,789/g"
+    default_silver = "₹91.50/g"
+
+    sheet_rows = await fetch_sheet_rows(session, "Bullion_Rates", semaphore=semaphore)
+    region_overrides: Dict[str, Dict[str, str]] = {}
+    fallback_row: Optional[Dict[str, str]] = None
+    for row in sheet_rows:
+        fallback_row = row
+        rk = (
+            row.get("region_key") or row.get("state") or row.get("city") or ""
+        ).strip().upper()
+        if rk:
+            mapped = (
+                resolve_bullion_region(rk, rk) if rk not in BULLION_REGION_LABELS else rk
+            )
+            region_overrides[mapped] = row
+
+    all_regions = set(regions) | {"INDIA"}
+    out: Dict[str, Dict[str, Any]] = {}
+    for rk in all_regions:
+        row = region_overrides.get(rk) or region_overrides.get("INDIA") or fallback_row
+        if row:
+            g22 = (row.get("gold_22k") or default_g22).strip()
+            g24 = (row.get("gold_24k") or default_g24).strip()
+            silver = (row.get("silver") or default_silver).strip()
+            row_date = (row.get("as_of_date") or "").strip() or as_of_str
+        else:
+            g22, g24, silver, row_date = default_g22, default_g24, default_silver, as_of_str
+        out[rk] = format_bullion_payload(g22, g24, silver, row_date, region_key=rk)
+    return out
 
 
 async def select_today_deity(
@@ -1296,7 +2017,11 @@ async def select_today_deity(
         if (row.get("template_type") or "").strip().upper() == "DEITY_DAY" and (
             row.get("key_code") or row.get("lookup_key") or ""
         ).strip().upper() == day_code:
-            out: Dict[str, str] = {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower()}
+            out: Dict[str, str] = {
+                "weekday_code": day_code,
+                "weekday": str(today_ist.weekday()),
+                "day": day_code.lower(),
+            }
             for lang in LANGS:
                 body_text = (
                     row.get(f"body_{lang}")
@@ -1316,20 +2041,31 @@ async def select_today_deity(
                     ).strip()
                     out[lang] = f"🪔 <b>{title_text}:</b>\n{body_text}"
             return out
-    return {"weekday_code": day_code, "weekday": str(today_ist.weekday()), "day": day_code.lower(), **builtin_day}
+    return {
+        "weekday_code": day_code,
+        "weekday": str(today_ist.weekday()),
+        "day": day_code.lower(),
+        **builtin_day,
+    }
 
 
-async def select_today_scripture(session: aiohttp.ClientSession, today_ist: date) -> Dict[str, str]:
+async def select_today_scripture(
+    session: aiohttp.ClientSession,
+    today_ist: date,
+    semaphore: Optional[asyncio.Semaphore] = None,
+) -> Dict[str, str]:
     sheet_rows = [
         r
-        for r in await fetch_sheet_rows(session, "Quotes_Bank")
+        for r in await fetch_sheet_rows(session, "Quotes_Bank", semaphore=semaphore)
         if (r.get("active_flag") or "TRUE").strip().upper() == "TRUE"
     ]
     day_offset = max(0, (today_ist - EPOCH_ANCHOR_DATE).days)
 
     if sheet_rows:
         chosen = sheet_rows[day_offset % len(sheet_rows)]
-        raw_src = (chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture").strip()
+        raw_src = (
+            chosen.get("citation") or chosen.get("scripture_source") or "Sacred Scripture"
+        ).strip()
         out_sheet: Dict[str, str] = {}
         for lang in LANGS:
             quote_body = (
@@ -1372,13 +2108,20 @@ def build_wow_map(sheet_rows: List[Dict[str, str]]) -> Dict[str, Dict[str, str]]
     for rasi in RASI_DISPLAY_NAMES.keys():
         if rasi in sheet_rasi_lookup:
             row = sheet_rasi_lookup[rasi]
-            out[rasi] = {
-                lang: (
-                    f"{WOW_HEADERS[lang]}\n"
-                    f"{(row.get(f'body_{lang}') or row.get(f'three_words_or_slogan_{lang}') or row.get('body_en') or format_rasi_wow_block(rasi, lang)).strip()}"
+            out[rasi] = {}
+            for lang in LANGS:
+                raw_body = (
+                    row.get(f"body_{lang}")
+                    or row.get(f"three_words_or_slogan_{lang}")
+                    or row.get("body_en")
+                    or ""
+                ).strip()
+                body_block = (
+                    _normalize_rasi_body_header(raw_body, rasi, lang)
+                    if raw_body
+                    else format_rasi_wow_block(rasi, lang)
                 )
-                for lang in LANGS
-            }
+                out[rasi][lang] = f"{WOW_HEADERS[lang]}\n{body_block}"
         else:
             out[rasi] = {
                 lang: f"{WOW_HEADERS[lang]}\n{format_rasi_wow_block(rasi, lang)}"
@@ -1387,7 +2130,7 @@ def build_wow_map(sheet_rows: List[Dict[str, str]]) -> Dict[str, Dict[str, str]]
     return out
 
 
-def build_default_city_payloads() -> tuple[Dict[str, str], Dict[str, str]]:
+def build_default_city_payloads() -> Tuple[Dict[str, str], Dict[str, str]]:
     auspicious_default = {
         "en": (
             f"{AUSPICIOUS_HEADERS['en']}\n"
@@ -1482,8 +2225,13 @@ async def ensure_daily_shared_cache_schema(conn: asyncpg.Connection) -> None:
     )
 
 
-async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
+async def fetch_active_subscriber_locations(
+    conn: asyncpg.Connection,
+) -> Tuple[Set[str], Dict[str, str]]:
+    """Returns (city_keys, {locality_key: raw_locality_label})."""
     city_keys: Set[str] = {"chennai"}
+    locality_map: Dict[str, str] = {"chennai": "Chennai"}
+
     sub_table_exists = await conn.fetchval(
         """
         SELECT EXISTS (
@@ -1494,7 +2242,7 @@ async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
         """
     )
     if not sub_table_exists:
-        return city_keys
+        return city_keys, locality_map
 
     sub_cols = {
         r["column_name"]
@@ -1506,21 +2254,28 @@ async def fetch_active_city_keys(conn: asyncpg.Connection) -> Set[str]:
             """
         )
     }
-    select_parts = []
+    select_parts: List[str] = []
     if "locality" in sub_cols:
-        select_parts.append("locality")
+        select_parts.append(asyncpg.quote_ident("locality"))
     if "city" in sub_cols:
-        select_parts.append("city")
+        select_parts.append(asyncpg.quote_ident("city"))
     if not select_parts:
-        return city_keys
+        return city_keys, locality_map
 
     where_clause = "WHERE COALESCE(is_active, TRUE) = TRUE" if "is_active" in sub_cols else ""
-    rows = await conn.fetch(f"SELECT {', '.join(select_parts)} FROM subscribers {where_clause};")
+    rows = await conn.fetch(
+        f"SELECT {', '.join(select_parts)} FROM public.subscribers {where_clause};"
+    )
     for r in rows:
         raw_loc = (r.get("locality") or r.get("city") or "").strip()
         if raw_loc:
-            city_keys.add(normalize_city_key(raw_loc))
-    return city_keys
+            ck = normalize_city_key(raw_loc)
+            lk = normalize_locality_key(raw_loc)
+            city_keys.add(ck)
+            locality_map[lk] = raw_loc
+            if ck not in locality_map:
+                locality_map[ck] = extract_canonical_city_name(raw_loc)
+    return city_keys, locality_map
 
 
 # ---------------------------------------------------------------------------
@@ -1531,6 +2286,8 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
     now_ist = datetime.now(IST)
     today_ist = target_date_ist or now_ist.date()
     today_weekday_code = WEEKDAY_CODES[today_ist.weekday()]
+    database_url = _get_database_url()
+
     logger.info(
         "=== build_daily_cache START | edition_date=%s (%s) | now_ist=%s ===",
         today_ist,
@@ -1538,89 +2295,146 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
         now_ist.isoformat(),
     )
 
-    async with aiohttp.ClientSession() as session:
-        template_rows = await fetch_sheet_rows(session, "Rasi_Deity_Templates")
-        deity_payload = await select_today_deity(template_rows, today_ist)
-        quote_payload = await select_today_scripture(session, today_ist)
-        bullion_payload = await build_bullion_payload(session, now_ist)
-        wow_map = build_wow_map(template_rows)
-        city_sheet_rows = await fetch_sheet_rows(session, "City_Panchang_Weather")
+    upserted_count = 0
+    all_cities: Set[str] = {"chennai"}
+    records: List[Tuple[date, str, str, str]] = []
+    http_semaphore = asyncio.Semaphore(8)
 
-    city_sheet_lookup: Dict[str, Dict[str, str]] = {}
-    for row in city_sheet_rows:
-        ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
-        if ck:
-            city_sheet_lookup[ck] = row
-
-    auspicious_default, weather_default = build_default_city_payloads()
-    deity_json = json.dumps(deity_payload)
-
-    records: list[tuple[date, str, str, str]] = [
-        (today_ist, "DEITY_DAY", "TODAY", deity_json),
-        (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
-        (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
-        (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload)),
-        (today_ist, "GOLD_INR", "INDIA", json.dumps(bullion_payload)),
-    ]
-
-    conn = await asyncpg.connect(
-        dsn=DATABASE_URL,
+    raw_conn = await asyncpg.connect(
+        dsn=database_url,
         statement_cache_size=0,
         command_timeout=30,
     )
-    upserted_count = 0
-    all_cities: Set[str] = {"chennai"}
     try:
-        await ensure_daily_shared_cache_schema(conn)
-        active_cities = await fetch_active_city_keys(conn)
-        all_cities = active_cities.union(city_sheet_lookup.keys())
+        async with raw_conn:
+            await ensure_daily_shared_cache_schema(raw_conn)
+            await ensure_locality_geocode_schema(raw_conn)
 
-        for ck in sorted(all_cities):
-            if ck in city_sheet_lookup:
-                crow = city_sheet_lookup[ck]
-                ausp_payload = {
-                    lang: f"{AUSPICIOUS_HEADERS[lang]}\n{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
-                    for lang in LANGS
-                }
-                weath_payload = {
-                    lang: f"{WEATHER_HEADERS[lang]}\n{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
-                    for lang in LANGS
-                }
-            else:
-                ausp_payload = auspicious_default
-                weath_payload = weather_default
+            active_cities, locality_map = await fetch_active_subscriber_locations(raw_conn)
 
-            records.append((today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload)))
-            records.append((today_ist, "WEATHER", ck, json.dumps(weath_payload)))
-
-        for rasi_key, payload in wow_map.items():
-            records.append((today_ist, "RASI", rasi_key, json.dumps(payload)))
-
-        for edition_dt, b_type, b_key, payload_json in records:
-            try:
-                await conn.execute(
-                    """
-                    INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
-                    VALUES ($1, $2, $3, $4::jsonb)
-                    ON CONFLICT (edition_date, bucket_type, bucket_key)
-                    DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
-                    """,
-                    edition_dt,
-                    b_type,
-                    b_key,
-                    payload_json,
+            async with aiohttp.ClientSession() as session:
+                template_rows = await fetch_sheet_rows(
+                    session, "Rasi_Deity_Templates", semaphore=http_semaphore
                 )
-                upserted_count += 1
-            except Exception as row_exc:
-                logger.warning(
-                    "Cache upsert skipped for date=%s type=%s key=%s: %s",
-                    edition_dt,
-                    b_type,
-                    b_key,
-                    row_exc,
+                deity_payload = await select_today_deity(template_rows, today_ist)
+                quote_payload = await select_today_scripture(
+                    session, today_ist, semaphore=http_semaphore
                 )
+                wow_map = build_wow_map(template_rows)
+                city_sheet_rows = await fetch_sheet_rows(
+                    session, "City_Panchang_Weather", semaphore=http_semaphore
+                )
+
+                city_sheet_lookup: Dict[str, Dict[str, str]] = {}
+                for row in city_sheet_rows:
+                    ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
+                    if ck:
+                        city_sheet_lookup[ck] = row
+                        if ck not in locality_map:
+                            locality_map[ck] = extract_canonical_city_name(ck)
+
+                all_cities = active_cities.union(city_sheet_lookup.keys())
+
+                bullion_regions: Set[str] = {"INDIA"}
+                for ck in all_cities:
+                    bullion_regions.add(resolve_bullion_region(ck))
+
+                locality_weather_payloads: Dict[str, Dict[str, str]] = {}
+                for lk, raw_label in sorted(locality_map.items()):
+                    lat, lon, admin_state = await geocode_locality_cached(
+                        raw_conn, session, raw_label, semaphore=http_semaphore
+                    )
+                    bullion_regions.add(resolve_bullion_region(raw_label, admin_state))
+                    live_w = await fetch_open_meteo_weather(
+                        session, lat, lon, raw_label, semaphore=http_semaphore
+                    )
+                    if live_w:
+                        locality_weather_payloads[lk] = live_w
+
+                bullion_by_region = await build_bullion_payloads_by_region(
+                    session, now_ist, bullion_regions, semaphore=http_semaphore
+                )
+
+            auspicious_default, weather_default = build_default_city_payloads()
+            deity_json = json.dumps(deity_payload, ensure_ascii=False)
+
+            records = [
+                (today_ist, "DEITY_DAY", "TODAY", deity_json),
+                (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
+                (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
+                (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload, ensure_ascii=False)),
+            ]
+
+            for rk, b_payload in bullion_by_region.items():
+                records.append(
+                    (today_ist, "GOLD_INR", rk, json.dumps(b_payload, ensure_ascii=False))
+                )
+
+            for ck in sorted(all_cities):
+                if ck in city_sheet_lookup:
+                    crow = city_sheet_lookup[ck]
+                    ausp_payload = {
+                        lang: (
+                            f"{AUSPICIOUS_HEADERS[lang]}\n"
+                            f"{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
+                        )
+                        for lang in LANGS
+                    }
+                    weath_payload = locality_weather_payloads.get(ck) or {
+                        lang: (
+                            f"{WEATHER_HEADERS[lang]}\n"
+                            f"{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
+                        )
+                        for lang in LANGS
+                    }
+                else:
+                    ausp_payload = auspicious_default
+                    weath_payload = locality_weather_payloads.get(ck) or weather_default
+
+                records.append(
+                    (today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload, ensure_ascii=False))
+                )
+                records.append(
+                    (today_ist, "WEATHER", ck, json.dumps(weath_payload, ensure_ascii=False))
+                )
+
+            for lk, w_payload in sorted(locality_weather_payloads.items()):
+                if lk not in all_cities:
+                    records.append(
+                        (today_ist, "WEATHER", lk, json.dumps(w_payload, ensure_ascii=False))
+                    )
+
+            for rasi_key, payload in wow_map.items():
+                records.append(
+                    (today_ist, "RASI", rasi_key, json.dumps(payload, ensure_ascii=False))
+                )
+
+            for edition_dt, b_type, b_key, payload_json in records:
+                try:
+                    await raw_conn.execute(
+                        """
+                        INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
+                        VALUES ($1, $2, $3, $4::jsonb)
+                        ON CONFLICT (edition_date, bucket_type, bucket_key)
+                        DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
+                        """,
+                        edition_dt,
+                        b_type,
+                        b_key,
+                        payload_json,
+                    )
+                    upserted_count += 1
+                except Exception as row_exc:
+                    logger.warning(
+                        "Cache upsert skipped for date=%s type=%s key=%s: %s",
+                        edition_dt,
+                        b_type,
+                        b_key,
+                        row_exc,
+                    )
     finally:
-        await conn.close()
+        if not raw_conn.is_closed():
+            await raw_conn.close()
 
     elapsed = time.monotonic() - started_at
     logger.info(
