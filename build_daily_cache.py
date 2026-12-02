@@ -2354,145 +2354,144 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
         command_timeout=30,
     )
     try:
-        async with raw_conn:
-            await ensure_daily_shared_cache_schema(raw_conn)
-            await ensure_locality_geocode_schema(raw_conn)
+        await ensure_daily_shared_cache_schema(raw_conn)
+        await ensure_locality_geocode_schema(raw_conn)
 
-            active_cities, locality_map = await fetch_active_subscriber_locations(raw_conn)
+        active_cities, locality_map = await fetch_active_subscriber_locations(raw_conn)
 
-            async with aiohttp.ClientSession() as session:
-                template_rows = await fetch_sheet_rows(
-                    session, "Rasi_Deity_Templates", semaphore=http_semaphore
+        async with aiohttp.ClientSession() as session:
+            template_rows = await fetch_sheet_rows(
+                session, "Rasi_Deity_Templates", semaphore=http_semaphore
+            )
+            deity_payload = await select_today_deity(template_rows, today_ist)
+            deity_payload = {
+                **deity_payload,
+                "weekday_code": today_weekday_code,
+                "weekday": str(today_ist.weekday),
+                "day": today_weekday_code.lower(),
+            }
+            quote_payload = await select_today_scripture(
+                session, today_ist, semaphore=http_semaphore
+            )    
+            wow_map = build_wow_map(template_rows)
+            city_sheet_rows = await fetch_sheet_rows(
+                session, "City_Panchang_Weather", semaphore=http_semaphore
+            )
+      
+            city_sheet_lookup: Dict[str, Dict[str, str]] = {}
+            for row in city_sheet_rows:
+                ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
+                if ck:
+                    city_sheet_lookup[ck] = row
+                    if ck not in locality_map:
+                        locality_map[ck] = extract_canonical_city_name(ck)
+
+            all_cities = active_cities.union(city_sheet_lookup.keys())
+
+            bullion_regions: Set[str] = {"INDIA"}
+            for ck in all_cities:
+                bullion_regions.add(resolve_bullion_region(ck))
+
+            locality_weather_payloads: Dict[str, Dict[str, str]] = {}
+            for lk, raw_label in sorted(locality_map.items()):
+                lat, lon, admin_state = await geocode_locality_cached(
+                    raw_conn, session, raw_label, semaphore=http_semaphore
                 )
-                deity_payload = await select_today_deity(template_rows, today_ist)
-                deity_payload = {
-                    **deity_payload,
-                    "weekday_code": today_weekday_code,
-                    "weekday": str(today_ist.weekday()),
-                    "day": today_weekday_code.lower(),
+                bullion_regions.add(resolve_bullion_region(raw_label, admin_state))
+                live_w = await fetch_open_meteo_weather(
+                    session, lat, lon, raw_label, semaphore=http_semaphore
+                )
+                if live_w:
+                    locality_weather_payloads[lk] = live_w
+
+            bullion_by_region = await build_bullion_payloads_by_region(
+                session,
+                now_ist,
+                bullion_regions,
+                semaphore=http_semaphore,
+                conn=raw_conn,
+                today_ist=today_ist,
+            )
+
+        auspicious_default, weather_default = build_default_city_payloads()
+        deity_json = json.dumps(deity_payload, ensure_ascii=False)
+
+        records = [
+            (today_ist, "DEITY_DAY", "TODAY", deity_json),
+            (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
+            (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
+            (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload, ensure_ascii=False)),
+        ]
+
+        for rk, b_payload in bullion_by_region.items():
+            records.append(
+                (today_ist, "GOLD_INR", rk, json.dumps(b_payload, ensure_ascii=False))
+            )
+
+        for ck in sorted(all_cities):
+            if ck in city_sheet_lookup:
+                crow = city_sheet_lookup[ck]
+                ausp_payload = {
+                    lang: (
+                        f"{AUSPICIOUS_HEADERS[lang]}\n"
+                        f"{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
+                    )
+                    for lang in LANGS
                 }
-                quote_payload = await select_today_scripture(
-                    session, today_ist, semaphore=http_semaphore
-                )
-                wow_map = build_wow_map(template_rows)
-                city_sheet_rows = await fetch_sheet_rows(
-                    session, "City_Panchang_Weather", semaphore=http_semaphore
-                )
-
-                city_sheet_lookup: Dict[str, Dict[str, str]] = {}
-                for row in city_sheet_rows:
-                    ck = normalize_city_key(row.get("city_key") or row.get("city") or "")
-                    if ck:
-                        city_sheet_lookup[ck] = row
-                        if ck not in locality_map:
-                            locality_map[ck] = extract_canonical_city_name(ck)
-
-                all_cities = active_cities.union(city_sheet_lookup.keys())
-
-                bullion_regions: Set[str] = {"INDIA"}
-                for ck in all_cities:
-                    bullion_regions.add(resolve_bullion_region(ck))
-
-                locality_weather_payloads: Dict[str, Dict[str, str]] = {}
-                for lk, raw_label in sorted(locality_map.items()):
-                    lat, lon, admin_state = await geocode_locality_cached(
-                        raw_conn, session, raw_label, semaphore=http_semaphore
+                weath_payload = locality_weather_payloads.get(ck) or {
+                    lang: (
+                        f"{WEATHER_HEADERS[lang]}\n"
+                        f"{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
                     )
-                    bullion_regions.add(resolve_bullion_region(raw_label, admin_state))
-                    live_w = await fetch_open_meteo_weather(
-                        session, lat, lon, raw_label, semaphore=http_semaphore
-                    )
-                    if live_w:
-                        locality_weather_payloads[lk] = live_w
+                    for lang in LANGS
+                }
+            else:
+                ausp_payload = auspicious_default
+                weath_payload = locality_weather_payloads.get(ck) or weather_default
 
-                bullion_by_region = await build_bullion_payloads_by_region(
-                    session,
-                    now_ist,
-                    bullion_regions,
-                    semaphore=http_semaphore,
-                    conn=raw_conn,
-                    today_ist=today_ist,
-                )
+            records.append(
+                (today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload, ensure_ascii=False))
+            )
+            records.append(
+                (today_ist, "WEATHER", ck, json.dumps(weath_payload, ensure_ascii=False))
+            )
 
-            auspicious_default, weather_default = build_default_city_payloads()
-            deity_json = json.dumps(deity_payload, ensure_ascii=False)
-
-            records = [
-                (today_ist, "DEITY_DAY", "TODAY", deity_json),
-                (today_ist, "DEITY_DAY", today_weekday_code, deity_json),
-                (today_ist, "DEITY_DAY", f"TODAY_{today_weekday_code}", deity_json),
-                (today_ist, "QUOTE", "TODAY", json.dumps(quote_payload, ensure_ascii=False)),
-            ]
-
-            for rk, b_payload in bullion_by_region.items():
+        for lk, w_payload in sorted(locality_weather_payloads.items()):
+            if lk not in all_cities:
                 records.append(
-                    (today_ist, "GOLD_INR", rk, json.dumps(b_payload, ensure_ascii=False))
+                    (today_ist, "WEATHER", lk, json.dumps(w_payload, ensure_ascii=False))
                 )
 
-            for ck in sorted(all_cities):
-                if ck in city_sheet_lookup:
-                    crow = city_sheet_lookup[ck]
-                    ausp_payload = {
-                        lang: (
-                            f"{AUSPICIOUS_HEADERS[lang]}\n"
-                            f"{(crow.get(f'auspicious_{lang}') or crow.get('auspicious_en') or auspicious_default[lang].split(chr(10), 1)[1]).strip()}"
-                        )
-                        for lang in LANGS
-                    }
-                    weath_payload = locality_weather_payloads.get(ck) or {
-                        lang: (
-                            f"{WEATHER_HEADERS[lang]}\n"
-                            f"{(crow.get(f'weather_{lang}') or crow.get('weather_en') or weather_default[lang].split(chr(10), 1)[1]).strip()}"
-                        )
-                        for lang in LANGS
-                    }
-                else:
-                    ausp_payload = auspicious_default
-                    weath_payload = locality_weather_payloads.get(ck) or weather_default
+        for rasi_key, payload in wow_map.items():
+            records.append(
+                (today_ist, "RASI", rasi_key, json.dumps(payload, ensure_ascii=False))
+            )
 
-                records.append(
-                    (today_ist, "AUSPICIOUS", ck, json.dumps(ausp_payload, ensure_ascii=False))
+        for edition_dt, b_type, b_key, payload_json in records:
+            try:
+                await raw_conn.execute(
+                    """
+                    INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
+                    VALUES ($1, $2, $3, $4::jsonb)
+                    ON CONFLICT (edition_date, bucket_type, bucket_key)
+                    DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
+                    """,
+                    edition_dt,
+                    b_type,
+                    b_key,
+                    payload_json,
                 )
-                records.append(
-                    (today_ist, "WEATHER", ck, json.dumps(weath_payload, ensure_ascii=False))
+                upserted_count += 1
+            except Exception as row_exc:
+                logger.warning(
+                    "Cache upsert skipped for date=%s type=%s key=%s: %s",
+                    edition_dt,
+                    b_type,
+                    b_key,
+                    row_exc,
                 )
-
-            for lk, w_payload in sorted(locality_weather_payloads.items()):
-                if lk not in all_cities:
-                    records.append(
-                        (today_ist, "WEATHER", lk, json.dumps(w_payload, ensure_ascii=False))
-                    )
-
-            for rasi_key, payload in wow_map.items():
-                records.append(
-                    (today_ist, "RASI", rasi_key, json.dumps(payload, ensure_ascii=False))
-                )
-
-            for edition_dt, b_type, b_key, payload_json in records:
-                try:
-                    await raw_conn.execute(
-                        """
-                        INSERT INTO daily_shared_cache (edition_date, bucket_type, bucket_key, payload)
-                        VALUES ($1, $2, $3, $4::jsonb)
-                        ON CONFLICT (edition_date, bucket_type, bucket_key)
-                        DO UPDATE SET payload = EXCLUDED.payload, created_at = NOW();
-                        """,
-                        edition_dt,
-                        b_type,
-                        b_key,
-                        payload_json,
-                    )
-                    upserted_count += 1
-                except Exception as row_exc:
-                    logger.warning(
-                        "Cache upsert skipped for date=%s type=%s key=%s: %s",
-                        edition_dt,
-                        b_type,
-                        b_key,
-                        row_exc,
-                    )
     finally:
-        if not raw_conn.is_closed():
+        if raw_conn is not None and not raw_conn.is_closed():
             await raw_conn.close()
 
     elapsed = time.monotonic() - started_at
