@@ -1,25 +1,19 @@
 # broadcast_daily.py — AURA Daily Broadcaster with Full Regional Localization, Plain Action Buttons & Gold/Weather Toggles
-import asyncio
-import json
-import logging
 import os
 import re
+import json
 import time
-from datetime import date, datetime, timedelta, timezone
+import asyncio
+import logging
+from datetime import datetime, date, timezone, timedelta
 from typing import Dict, List, Optional, Set
 
 import aiohttp
 import asyncpg
 
 from build_daily_cache import (
-    BUILT_IN_DEITY_7DAY as _CACHE_BUILT_IN_DEITY_7DAY,
-    RASI_DISPLAY_NAMES as _CACHE_RASI_DISPLAY_NAMES,
-    RASI_SYMBOLS as _CACHE_RASI_SYMBOLS,
     build_daily_cache_for_date,
-    format_rasi_header_line as _cache_format_rasi_header_line,
     localize_locality_label as _cache_localize_locality_label,
-    normalize_locality_key as _cache_normalize_locality_key,
-    resolve_bullion_region as _cache_resolve_bullion_region,
     translate_text_resilient as _cache_translate_text_resilient,
 )
 
@@ -258,7 +252,64 @@ CURATED_LOCALITY_TRANSLATIONS: Dict[str, Dict[str, str]] = {
     },
 }
 
-BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = _CACHE_BUILT_IN_DEITY_7DAY
+BUILT_IN_DEITY_7DAY: Dict[str, Dict[str, str]] = {
+    "MON": {
+        "en": "🪔 <b>Monday — Lord Shiva Blessing:</b>\n<i>Om Namah Shivaya</i> — May Lord Chandrashekhara bless your mind with stillness, clarity, and inner strength today.",
+        "ta": "🪔 <b>திங்கள் — சிவபெருமான் அருள்:</b>\n<i>ஓம் நம சிவாய</i> — இன்று உங்கள் மனதில் அமைதியும் தெளிவும் ஆற்றலும் பெருகட்டும்.",
+        "hi": "🪔 <b>सोमवार — भगवान शिव आशीर्वाद:</b>\n<i>ॐ नमः शिवाय</i> — आज आपका मन शांत, स्पष्ट और आत्मबल से परिपूर्ण रहे।",
+        "te": "🪔 <b>సోమవారం — పరమశివుని ఆశీస్సులు:</b>\n<i>ఓం నమః శివాయ</i> — నేడు మీ మనస్సుకు ప్రశాంతత, స్పష్టత మరియు ఆత్మబలం కలగాలి.",
+        "kn": "🪔 <b>ಸೋಮವಾರ — ಶಿವನ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮಃ ಶಿವಾಯ</i> — ಇಂದು ನಿಮ್ಮ ಮನಸ್ಸಿಗೆ ಶಾಂತಿ, ಸ್ಪಷ್ಟತೆ ಮತ್ತು ಆತ್ಮಬಲ ದೊರೆಯಲಿ.",
+        "ml": "🪔 <b>തിങ്കൾ — പരമശിവന്റെ അനുഗ്രഹം:</b>\n<i>ഓം നമഃ ശിവായ</i> — ഇന്ന് നിങ്ങളുടെ മനസ്സിന് സമാധാനവും വ്യക്തതയും ശക്തിയും ലഭിക്കട്ടെ.",
+    },
+    "TUE": {
+        "en": "🪔 <b>Tuesday — Lord Murugan &amp; Hanuman Blessing:</b>\n<i>Om Saravanabhava • Om Hanumate Namaha</i> — May courage, protection, and decisive energy remove every obstacle in your path.",
+        "ta": "🪔 <b>செவ்வாய் — முருகப்பெருமான் &amp; அனுமன் அருள்:</b>\n<i>ஓம் சரவணபவ</i> — துணிச்சலும் பாதுகாப்பும் வெற்றியும் இன்று உங்களுடன் இருக்கட்டும்.",
+        "hi": "🪔 <b>मंगलवार — भगवान कार्तिकेय एवं हनुमान आशीर्वाद:</b>\n<i>ॐ हनुमते नमः</i> — साहस, सुरक्षा और सकारात्मक ऊर्जा आपके हर कार्य को सफल बनाए।",
+        "te": "🪔 <b>మంగళవారం — సుబ్రహ్మణ్య స్వామి &amp; హనుమాన్ ఆశీస్సులు:</b>\n<i>ఓం శరవణభవ</i> — ధైర్యం, రక్షణ మరియు విజయం నేడు మీకు తోడుగా ఉండాలి.",
+        "kn": "🪔 <b>ಮಂಗಳವಾರ — ಸುಬ್ರಹ್ಮಣ್ಯ &amp; ಹನುಮಾನ್ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಶರವಣಭವ</i> — ಧೈರ್ಯ, ರಕ್ಷಣೆ ಮತ್ತು ಯಶಸ್ಸು ಇಂದು ನಿಮ್ಮದಾಗಲಿ.",
+        "ml": "🪔 <b>ചൊവ്വ — സുബ്രഹ്മണ്യ സ്വാമി &amp; ഹനുമാൻ അനുഗ്രഹം:</b>\n<i>ഓം ശരവണഭവ</i> — ധൈര്യവും സംരക്ഷണവും വിജയവും ഇന്ന് നിങ്ങളോടൊപ്പം ഉണ്ടാകട്ടെ.",
+    },
+    "WED": {
+        "en": "🪔 <b>Wednesday — Lord Vishnu &amp; Krishna Blessing:</b>\n<i>Om Namo Bhagavate Vasudevaya</i> — May wisdom, harmony, and prosperous progress guide every decision today.",
+        "ta": "🪔 <b>புதன் — ஸ்ரீமன் நாராயணன் &amp; கிருஷ்ணர் அருள்:</b>\n<i>ஓம் நமோ பகவதே வாசுதேவாய</i> — விவேகமும் நல்லிணக்கமும் வளமும் இன்று உங்களை வழிநடத்தட்டும்.",
+        "hi": "🪔 <b>बुधवार — भगवान विष्णु एवं श्रीकृष्ण आशीर्वाद:</b>\n<i>ॐ नमो भगवते वासुदेवाय</i> — विवेक, सामंजस्य और समृद्धि आज आपके हर निर्णय का मार्गदर्शन करे।",
+        "te": "🪔 <b>బుధవారం — శ్రీ మహావిష్ణువు &amp; శ్రీకృష్ణుని ఆశీస్సులు:</b>\n<i>ఓం నమో భగవతే వాసుదేవాయ</i> — వివేకం, సామరస్యం మరియు శ్రేయస్సు నేడు మిమ్మల్ని నడిపించాలి.",
+        "kn": "🪔 <b>ಬುಧವಾರ — ಶ್ರೀ ಮಹಾವಿಷ್ಣು &amp; ಶ್ರೀಕೃಷ್ಣನ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮೋ ಭಗವತೇ ವಾಸುದೇವಾಯ</i> — ವಿವೇಕ, ಸಾಮರಸ್ಯ ಮತ್ತು ಸಮೃದ್ಧಿ ಇಂದು ನಿಮ್ಮನ್ನು ಮುನ್ನಡೆಸಲಿ.",
+        "ml": "🪔 <b>ബുധൻ — മഹാവിഷ്ണു &amp; ശ്രീകൃഷ്ണ അനുഗ്രഹം:</b>\n<i>ഓം നമോ ഭഗവതേ വാസുദേവായ</i> — വിവേകവും ഐക്യവും ഐശ്വര്യവും ഇന്ന് നിങ്ങളെ നയിക്കട്ടെ.",
+    },
+    "THU": {
+        "en": "🪔 <b>Thursday — Sri Dakshinamurthy &amp; Guru Blessing:</b>\n<i>Om Gurave Namaha</i> — May divine grace illuminate your intellect and bring wise counsel into your day.",
+        "ta": "🪔 <b>வியாழன் — ஸ்ரீ தட்சிணாமூர்த்தி &amp; குரு அருள்:</b>\n<i>ஓம் குரவே நமஹ</i> — தெய்வீக அருள் உங்கள் அறிவையும் நல்வழியையும் ஒளிரச் செய்யட்டும்.",
+        "hi": "🪔 <b>गुरुवार — श्री दक्षिणामूर्ति एवं गुरु आशीर्वाद:</b>\n<i>ॐ गुरवे नमः</i> — गुरु कृपा से आपकी बुद्धि प्रकाशित हो और हर कार्य में शुभता आए।",
+        "te": "🪔 <b>గురువారం — శ్రీ దక్షిణామూర్తి &amp; గురు ఆశీస్సులు:</b>\n<i>ఓం గురవే నమః</i> — గురు కృపతో మీ బుద్ధి వికసించి శుభ ఫలితాలు కలగాలి.",
+        "kn": "🪔 <b>ಗುರುವಾರ — ಶ್ರೀ ದಕ್ಷಿಣಾಮೂರ್ತಿ &amp; ಗುರು ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಗುರವೇ ನಮಃ</i> — ಗುರು ಕೃಪೆಯಿಂದ ನಿಮ್ಮ ಬುದ್ಧಿ ಪ್ರಕಾಶಿಸಿ ಶುಭವಾಗಲಿ.",
+        "ml": "🪔 <b>വ്യാഴം — ശ്രീ ദക്ഷിണാമൂർത്തി &amp; ഗുരു അനുഗ്രഹം:</b>\n<i>ഓം ഗുരവേ നമഃ</i> — ഗുരു കൃപയാൽ നിങ്ങളുടെ ബുദ്ധി പ്രകാശിക്കട്ടെ.",
+    },
+    "FRI": {
+        "en": "🪔 <b>Friday — Goddess Mahalakshmi &amp; Parashakti Blessing:</b>\n<i>Om Shreem Mahalakshmyai Namaha</i> — May abundance, grace, and family well-being fill your home today.",
+        "ta": "🪔 <b>வெள்ளி — ஸ்ரீ மகாலட்சுமி &amp; பராசக்தி அருள்:</b>\n<i>ஓம் ஸ்ரீம் மகாலட்சுமியை நமஹ</i> — ஐஸ்வர்யமும் அருளும் குடும்ப நலமும் இன்று உங்கள் இல்லத்தில் நிறையட்டும்.",
+        "hi": "🪔 <b>शुक्रवार — माँ महालक्ष्मी एवं पराशक्ति आशीर्वाद:</b>\n<i>ॐ श्रीं महालक्ष्म्यै नमः</i> — सुख, समृद्धि और सौभाग्य से आपका घर-आँगन आलोकित रहे।",
+        "te": "🪔 <b>శుక్రవారం — శ్రీ మహాలక్ష్మి &amp; పరాశక్తి ఆశీస్సులు:</b>\n<i>ఓం శ్రీం మహాలక్ష్మ్యై నమః</i> — ఐశ్వర్యం, అనుగ్రహం మరియు కుటుంబ సౌభాగ్యం నేడు మీ ఇంట వెల్లివిరియాలి.",
+        "kn": "🪔 <b>ಶುಕ್ರವಾರ — ಶ್ರೀ ಮಹಾಲಕ್ಷ್ಮಿ &amp; ಪರಾಶಕ್ತಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಶ್ರೀಂ ಮಹಾಲಕ್ಷ್ಮ್ಯೈ ನಮಃ</i> — ಐಶ್ವರ್ಯ, ಅನುಗ್ರಹ ಮತ್ತು ಕುಟುಂಬದ ಸೌಭಾಗ್ಯ ಇಂದು ನಿಮ್ಮದಾಗಲಿ.",
+        "ml": "🪔 <b>വെള്ളി — ശ്രീ മഹാലക്ഷ്മി &amp; പരാശക്തി അനുഗ്രഹം:</b>\n<i>ഓം ശ്രീം മഹാലക്ഷ്മ്യൈ നമഃ</i> — ഐശ്വര്യവും അനുഗ്രഹവും കുടുംബസൗഖ്യവും ഇന്ന് നിങ്ങളുടെ ഭവനത്തിൽ നിറയട്ടെ.",
+    },
+    "SAT": {
+        "en": "🪔 <b>Saturday — Lord Venkateswara (Thirumal) Blessing:</b>\n<i>Om Namo Venkatesaya</i> — May Govinda's compassion steady your efforts and bless your perseverance with lasting peace.",
+        "ta": "🪔 <b>சனி — ஸ்ரீ வெங்கடேசப் பெருமாள் அருள்:</b>\n<i>ஓம் நமோ வெங்கடேசாய</i> — ஏழுமலையானின் கருணை உங்கள் முயற்சிகளுக்கு நிலையான வெற்றியையும் அமைதியையும் தரட்டும்.",
+        "hi": "🪔 <b>शनिवार — भगवान वेंकटेश्वर (तिरुमल) आशीर्वाद:</b>\n<i>ॐ नमो वेंकटेशाय</i> — प्रभु गोविंद की कृपा आपके परिश्रम को स्थिरता और शांति प्रदान करे।",
+        "te": "🪔 <b>శనివారం — శ్రీ వేంకటేశ్వర స్వామి ఆశీస్సులు:</b>\n<i>ఓం నమో వేంకటేశాయ</i> — శ్రీనివాసుని కరుణ మీ ప్రయత్నాలకు స్థిరమైన విజయాన్ని, శాంతిని ఇవ్వాలి.",
+        "kn": "🪔 <b>ಶನಿವಾರ — ಶ್ರೀ ವೆಂಕಟೇಶ್ವರ ಸ್ವಾಮಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ನಮೋ ವೆಂಕಟೇಶಾಯ</i> — ಶ್ರೀನಿವಾಸನ ಕರುಣೆ ನಿಮ್ಮ ಪ್ರಯತ್ನಗಳಿಗೆ ಸ್ಥಿರವಾದ ಯಶಸ್ಸು ಮತ್ತು ಶಾಂತಿಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ശനി — ശ്രീ വെങ്കടേശ്വര സ്വാമി അനുഗ്രഹം:</b>\n<i>ഓം നമോ വെങ്കടേശായ</i> — ഭഗവാൻ ശ്രീനിവാസന്റെ കരുണ നിങ്ങളുടെ പരിശ്രമങ്ങൾക്ക് വിജയവും സമാധാനവും നൽകട്ടെ.",
+    },
+    "SUN": {
+        "en": "🪔 <b>Sunday — Lord Surya Narayana Blessing:</b>\n<i>Om Suryaya Namaha</i> — May the radiant grace of Surya Narayana bless you with vitality, good health, and clarity.",
+        "ta": "🪔 <b>ஞாயிறு — ஸ்ரீ சூரிய நாராயணர் அருள்:</b>\n<i>ஓம் சூர்யாய நமஹ</i> — சூரிய பகவானின் அருள் உங்களுக்கு ஆரோக்கியமும் புத்துணர்ச்சியும் தெளிவும் தரட்டும்.",
+        "hi": "🪔 <b>रविवार — भगवान सूर्यनारायण आशीर्वाद:</b>\n<i>ॐ सूर्याय नमः</i> — भगवान सूर्य की तेजस्वी कृपा आपको उत्तम स्वास्थ्य, ऊर्जा और स्पष्टता प्रदान करे।",
+        "te": "🪔 <b>ఆదివారం — శ్రీ సూర్యనారాయణ స్వామి ఆశీస్సులు:</b>\n<i>ఓం సూర్యాయ నమః</i> — సూర్య భగవానుని అనుగ్రహం మీకు ఆరోగ్యం, తేజస్సు మరియు స్పష్టతను ప్రసాదించాలి.",
+        "kn": "🪔 <b>ಭಾನುವಾರ — ಶ್ರೀ ಸೂರ್ಯನಾರಾಯಣ ಸ್ವಾಮಿ ಆಶೀರ್ವಾದ:</b>\n<i>ಓಂ ಸೂರ್ಯಾಯ ನಮಃ</i> — ಸೂರ್ಯ ಭಗವಾನನ ಕೃಪೆ ನಿಮಗೆ ಆರೋಗ್ಯ, ಚೈತನ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟತೆಯನ್ನು ನೀಡಲಿ.",
+        "ml": "🪔 <b>ഞായർ — ശ്രീ സൂര്യനാരായണ സ്വാമി അനുഗ്രഹം:</b>\n<i>ഓം സൂര്യായ നമഃ</i> — സൂര്യഭഗവാന്റെ അനുഗ്രഹം നിങ്ങൾക്ക് ആരോഗ്യവും ഉന്മേഷവും വ്യക്തതയും നൽകട്ടെ.",
+    },
+}
 
 AURA_HEADERS = {
     "en": "ॐ AURA | Daily Morning Grace &amp; Divine Blessings ॐ",
@@ -467,13 +518,42 @@ LOCALIZED_FALLBACK_BLOCKS = {
     },
 }
 
-RASI_DISPLAY_NAMES = _CACHE_RASI_DISPLAY_NAMES
-RASI_SYMBOLS = _CACHE_RASI_SYMBOLS
+RASI_DISPLAY_NAMES = {
+    "mesham": {"en": "Aries", "ta": "மேஷம்", "hi": "मेष", "te": "మేషం", "kn": "ಮೇಷ", "ml": "മേടം"},
+    "rishabam": {"en": "Taurus", "ta": "ரிஷபம்", "hi": "वृषभ", "te": "వృషభం", "kn": "ವೃಷಭ", "ml": "ഇടവം"},
+    "mithunam": {"en": "Gemini", "ta": "மிதுனம்", "hi": "मिथुन", "te": "మిథునం", "kn": "ಮಿಥುನ", "ml": "മിഥുനം"},
+    "kadagam": {"en": "Cancer", "ta": "கடகம்", "hi": "कर्क", "te": "కర్కాటకం", "kn": "ಕಟಕ", "ml": "കർക്കിടകം"},
+    "simmam": {"en": "Leo", "ta": "சிம்மம்", "hi": "सिंह", "te": "సింహం", "kn": "ಸಿಂಹ", "ml": "ചിങ്ങം"},
+    "kanni": {"en": "Virgo", "ta": "கன்னி", "hi": "कन्या", "te": "కన్య", "kn": "ಕನ್ಯಾ", "ml": "കന്നി"},
+    "thulam": {"en": "Libra", "ta": "துலாம்", "hi": "तुला", "te": "తుల", "kn": "ತುಲಾ", "ml": "തുലാം"},
+    "vrischikam": {"en": "Scorpio", "ta": "விருச்சிகம்", "hi": "वृश्चिक", "te": "వృశ్చికం", "kn": "ವೃಶ್ಚಿಕ", "ml": "വൃശ്ചികം"},
+    "dhanusu": {"en": "Sagittarius", "ta": "தனுசு", "hi": "धनु", "te": "ధనుస్సు", "kn": "ಧನುಸ್ಸು", "ml": "ധനു"},
+    "magaram": {"en": "Capricorn", "ta": "மகரம்", "hi": "मकर", "te": "మకరం", "kn": "ಮಕರ", "ml": "മകരം"},
+    "kumbam": {"en": "Aquarius", "ta": "கும்பம்", "hi": "कुंभ", "te": "కుంభం", "kn": "ಕುಂಭ", "ml": "കുംഭം"},
+    "meenam": {"en": "Pisces", "ta": "மீனம்", "hi": "मीन", "te": "మీనం", "kn": "ಮೀನ", "ml": "മീനം"},
+}
+
+RASI_SYMBOLS = {
+    "mesham": ("🐏", "♈"),
+    "rishabam": ("🐂", "♉"),
+    "mithunam": ("👯", "♊"),
+    "kadagam": ("🦀", "♋"),
+    "simmam": ("🦁", "♌"),
+    "kanni": ("🌾", "♍"),
+    "thulam": ("⚖️", "♎"),
+    "vrischikam": ("🦂", "♏"),
+    "dhanusu": ("🏹", "♐"),
+    "magaram": ("🐐", "♑"),
+    "kumbam": ("🏺", "♒"),
+    "meenam": ("🐟", "♓"),
+}
 
 
 def get_rasi_symbol_header(rasi_code: str, lang: str) -> str:
-    """Returns standardized <Emoji1>/<Emoji2> <Localized Name> header."""
-    return _cache_format_rasi_header_line(rasi_code, lang)
+    code = (rasi_code or "mesham").lower()
+    name_label = RASI_DISPLAY_NAMES.get(code, {}).get(lang) or RASI_DISPLAY_NAMES.get(code, {}).get("en", code.title())
+    emblem, glyph = RASI_SYMBOLS.get(code, ("✨", ""))
+    return f"{name_label} {emblem} {glyph}".strip()
 
 
 def bold_btn(label: str) -> str:
@@ -499,14 +579,6 @@ def normalize_city_key(raw_loc: Optional[str]) -> str:
     if cleaned in CANONICAL_CITY_ALIASES:
         return CANONICAL_CITY_ALIASES[cleaned]
     return cleaned or "chennai"
-
-
-def normalize_locality_key(raw_loc: Optional[str]) -> str:
-    return _cache_normalize_locality_key(raw_loc)
-
-
-def resolve_bullion_region(raw_loc: Optional[str]) -> str:
-    return _cache_resolve_bullion_region(raw_loc)
 
 
 def extract_canonical_city_name(raw_loc: Optional[str]) -> str:
@@ -654,10 +726,9 @@ def render_message(
     wow_block = raw_wow.replace("🌟 <b>Rasi Guidance:</b>", f"✨ <b>{wow}:</b>")
     symbol_header = get_rasi_symbol_header(rasi_key, lang)
     wow_block = re.sub(
-        r"(?m)^(?:•\s*)?<b>[^<\n]+?</b>\s*:",
-        f"• <b>{symbol_header}</b>:",
+        r"•\s*<b>[^<]*?(?:Positives Today|நற்பலன்கள்|सकारात्मक संकेत|శుభ ఫలితాలు|ಸಕಾರಾತ್ಮಕ ಅಂಶಗಳು|അനുകൂല ഫലങ്ങൾ)[^<]*?</b>",
+        f"• <b>{symbol_header}:</b>",
         wow_block,
-        count=1,
     )
 
     raw_ausp = ausp_payload.get(lang) or defaults["ausp"]
@@ -854,7 +925,7 @@ async def cleanup_previous_unpinned_cards(
                 """
                 UPDATE daily_deliveries
                 SET message_id = NULL
-                WHERE telegram_id = $1 AND edition_date = ANY($2::date[]);
+                WHERE telegram_id = 1ANDeditiondate=ANY(2::date[]);
                 """,
                 telegram_id,
                 deleted_dates,
@@ -957,6 +1028,7 @@ async def _process_subscriber_row(
     already_delivered_ids: Set[int],
     cache: dict,
     deity_payload: dict,
+    gold_payload: dict,
     quote_payload: dict,
     semaphore: asyncio.Semaphore,
 ) -> str:
@@ -975,9 +1047,7 @@ async def _process_subscriber_row(
         lang = "en"
     rasi_key = (sub.get("rasi") or "mesham").strip().lower()
     raw_loc = (sub.get("locality") or sub.get("city") or "chennai").strip()
-    locality_key = normalize_locality_key(raw_loc)
     city_key = normalize_city_key(raw_loc)
-    region_key = resolve_bullion_region(raw_loc)
     show_gold = _parse_bool_flag(sub.get("show_gold_silver"), True)
     show_weather = _parse_bool_flag(sub.get("show_weather"), True)
 
@@ -987,14 +1057,8 @@ async def _process_subscriber_row(
         or cache.get(("AUSPICIOUS", "chennai"))
         or {}
     )
-    gold_payload = (
-        cache.get(("GOLD_INR", region_key))
-        or cache.get(("GOLD_INR", "INDIA"))
-        or {}
-    )
     weather_payload = (
-        cache.get(("WEATHER", locality_key))
-        or cache.get(("WEATHER", city_key))
+        cache.get(("WEATHER", city_key))
         or cache.get(("WEATHER", "chennai"))
         or {}
     )
@@ -1095,6 +1159,7 @@ async def main() -> None:
 
         cache = {(r["bucket_type"], r["bucket_key"]): parse_payload(r["payload"]) for r in cache_rows}
         deity_payload = resolve_same_day_deity_payload(cache, cache_source_date, today_ist)
+        gold_payload = cache.get(("GOLD_INR", "INDIA")) or {}
         quote_payload = cache.get(("QUOTE", "TODAY")) or {}
 
         semaphore = asyncio.Semaphore(BATCH_CONCURRENCY)
@@ -1113,6 +1178,7 @@ async def main() -> None:
                         already_delivered_ids=already_delivered_ids,
                         cache=cache,
                         deity_payload=deity_payload,
+                        gold_payload=gold_payload,
                         quote_payload=quote_payload,
                         semaphore=semaphore,
                     )
@@ -1154,3 +1220,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+
