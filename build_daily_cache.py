@@ -1968,12 +1968,55 @@ def format_bullion_payload(
     }
 
 
+async def _fetch_prior_bullion_from_cache(
+    conn: Optional[asyncpg.Connection],
+    region_key: str,
+    today_ist: Optional[date],
+) -> Optional[Dict[str, Any]]:
+    if conn is None or today_ist is None:
+        return None
+    candidate_keys = (region_key, "INDIA") if region_key != "INDIA" else ("INDIA",)
+    for candidate_key in candidate_keys:
+        try:
+            cached_payload = await conn.fetchval(
+                """
+                SELECT payload
+                FROM daily_shared_cache
+                WHERE bucket_type = 'GOLD_INR'
+                  AND bucket_key = $1
+                  AND edition_date < $2
+                ORDER BY edition_date DESC
+                LIMIT 1;
+                """,
+                candidate_key,
+                today_ist,
+            )
+            if cached_payload:
+                if isinstance(cached_payload, str):
+                    parsed = json.loads(cached_payload)
+                    if isinstance(parsed, dict):
+                        return parsed
+                elif isinstance(cached_payload, dict):
+                    return cached_payload
+        except Exception as exc:
+            logger.debug(
+                "Prior GOLD_INR cache lookup failed for key=%s before %s: %s",
+                candidate_key,
+                today_ist,
+                exc,
+            )
+    return None
+
+
 async def build_bullion_payloads_by_region(
     session: aiohttp.ClientSession,
     now_ist: datetime,
     regions: Set[str],
     semaphore: Optional[asyncio.Semaphore] = None,
+    conn: Optional[asyncpg.Connection] = None,
+    today_ist: Optional[date] = None,
 ) -> Dict[str, Dict[str, Any]]:
+    effective_today = today_ist or now_ist.date()
     as_of_str = compute_bullion_as_of_date(now_ist)
     default_g22 = "₹7,140/g"
     default_g24 = "₹7,789/g"
@@ -1981,9 +2024,7 @@ async def build_bullion_payloads_by_region(
 
     sheet_rows = await fetch_sheet_rows(session, "Bullion_Rates", semaphore=semaphore)
     region_overrides: Dict[str, Dict[str, str]] = {}
-    fallback_row: Optional[Dict[str, str]] = None
     for row in sheet_rows:
-        fallback_row = row
         rk = (
             row.get("region_key") or row.get("state") or row.get("city") or ""
         ).strip().upper()
@@ -1996,14 +2037,21 @@ async def build_bullion_payloads_by_region(
     all_regions = set(regions) | {"INDIA"}
     out: Dict[str, Dict[str, Any]] = {}
     for rk in all_regions:
-        row = region_overrides.get(rk) or region_overrides.get("INDIA") or fallback_row
+        row = region_overrides.get(rk) or region_overrides.get("INDIA")
         if row:
             g22 = (row.get("gold_22k") or default_g22).strip()
             g24 = (row.get("gold_24k") or default_g24).strip()
             silver = (row.get("silver") or default_silver).strip()
             row_date = (row.get("as_of_date") or "").strip() or as_of_str
         else:
-            g22, g24, silver, row_date = default_g22, default_g24, default_silver, as_of_str
+            prior = await _fetch_prior_bullion_from_cache(conn, rk, effective_today)
+            if prior:
+                g22 = str(prior.get("gold_22k") or default_g22).strip()
+                g24 = str(prior.get("gold_24k") or default_g24).strip()
+                silver = str(prior.get("silver") or default_silver).strip()
+                row_date = str(prior.get("as_of_date") or "").strip() or as_of_str
+            else:
+                g22, g24, silver, row_date = default_g22, default_g24, default_silver, as_of_str
         out[rk] = format_bullion_payload(g22, g24, silver, row_date, region_key=rk)
     return out
 
@@ -2352,7 +2400,12 @@ async def build_daily_cache_for_date(target_date_ist: Optional[date] = None) -> 
                         locality_weather_payloads[lk] = live_w
 
                 bullion_by_region = await build_bullion_payloads_by_region(
-                    session, now_ist, bullion_regions, semaphore=http_semaphore
+                    session,
+                    now_ist,
+                    bullion_regions,
+                    semaphore=http_semaphore,
+                    conn=raw_conn,
+                    today_ist=today_ist,
                 )
 
             auspicious_default, weather_default = build_default_city_payloads()
