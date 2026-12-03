@@ -2555,6 +2555,9 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
         if not _is_meaningful_translation(src_text, translated, "en"):
             translated = f"(Already in English or auto-detected {user_lang}): {src_text}"
 
+        dismiss_kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn("⬅️ Back / ✖️ Close"), callback_data="sup_tr_close")]]
+        )
         await context.bot.send_message(
             chat_id=admin_chat_id,
             text=(
@@ -2563,31 +2566,16 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
                 f"<b>English Translation:</b>\n{translated}"
             ),
             parse_mode=ParseMode.HTML,
+            reply_markup=dismiss_kb,
         )
         return
 
-    if action == "sup_rp" and len(parts) == 3:
-        _, tkt_id, uid_str = parts
-        try:
-            target_uid = int(uid_str)
-        except ValueError:
-            await context.bot.send_message(chat_id=admin_chat_id, text="⚠️ Invalid user ID in support button.")
-            return
-        tkt_row = await _lookup_ticket_in_db(tkt_id) if tkt_id != "NONE" else None
-        user_lang, _ = await _get_user_lang_and_row(target_uid, (tkt_row or {}).get("preferred_language") or "en")
-        ADMIN_AWAITING_REPLY_CONTEXT[admin_chat_id] = {
-            "ticket_id": tkt_id if tkt_id != "NONE" else None,
-            "telegram_id": target_uid,
-            "user_lang": user_lang,
-        }
-        await context.bot.send_message(
-            chat_id=admin_chat_id,
-            text=(
-                f"✍️ <b>Enter Reply for Ticket <code>{tkt_id}</code></b> (User <code>{target_uid}</code> • Lang: <b>{user_lang}</b>)\n\n"
-                "Type your reply message in English next:"
-            ),
-            parse_mode=ParseMode.HTML,
-        )
+    if action == "sup_tr_close":
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
         return
 
     if action in ("sup_ok", "sup_ed", "sup_en") and len(parts) == 3:
@@ -5271,12 +5259,7 @@ def build_application() -> Application:
 
     # Admin two-way support command, inline support callbacks & reply/guided handler
     app.add_handler(CommandHandler("reply", admin_reply_command))
-    app.add_handler(
-        CallbackQueryHandler(
-            admin_support_action_callback,
-            pattern=r"^sup_(tr|rp|ok|ed|en):",
-        )
-    )
+    app.add_handler(CallbackQueryHandler(admin_support_action_callback, pattern=r"^sup_(tr|rp|ok|ed|en):"))
 
     # Standalone panel / card / action callbacks outside active conversation
     app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^panel:(profile|settings)$"))
