@@ -5259,8 +5259,19 @@ def build_application() -> Application:
 
     # Admin two-way support command, inline support callbacks & reply/guided handler
     app.add_handler(CommandHandler("reply", admin_reply_command))
-    app.add_handler(CallbackQueryHandler(admin_support_action_callback, pattern=r"^sup_(tr|rp|ok|ed|en)(_close|:|$)"))
-
+    app.add_handler(
+        CallbackQueryHandler(
+            admin_support_action_callback, 
+            pattern=r"^sup_(tr|rp|ok|ed|en)(_close|:|$)"
+        )
+    )
+    app.add_handler(
+        MessageHandler(
+            filters.TEXT & ~filters.COMMAND,
+            admin_reply_to_forwarded_message,
+        ),
+        group=1,
+    )
     # Standalone panel / card / action callbacks outside active conversation
     app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^panel:(profile|settings)$"))
     app.add_handler(CallbackQueryHandler(open_gold_weather_panel, pattern=r"^panel:gold_weather$"))
