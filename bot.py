@@ -2578,6 +2578,43 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
                 pass
         return
 
+    if action == "sup_rp" and len(parts) == 3:
+        _, tkt_id, uid_str = parts
+        try:
+            target_uid = int(uid_str)
+        except ValueError:
+            target_uid = 0
+
+        if not target_uid:
+            await context.bot.send_message(
+                chat_id=admin_chat_id,
+                text="⚠️ Invalid user ID on support ticket.",
+            )
+            return
+
+        resolved_tkt = None if tkt_id == "NONE" else tkt_id
+        tkt_row = await _lookup_ticket_in_db(resolved_tkt) if resolved_tkt else None
+        user_lang, _ = await _get_user_lang_and_row(
+            target_uid,
+            (tkt_row or {}).get("preferred_language") or "en",
+        )
+
+        ADMIN_AWAITING_REPLY_CONTEXT[admin_chat_id] = {
+            "ticket_id": resolved_tkt,
+            "telegram_id": target_uid,
+            "user_lang": user_lang,
+        }
+        tkt_label = f" for <code>{resolved_tkt}</code>" if resolved_tkt else ""
+        await context.bot.send_message(
+            chat_id=admin_chat_id,
+            text=(
+                f"✍️ Please type your English reply{tkt_label} "
+                f"(User <code>{target_uid}</code>, lang={user_lang}):"
+            ),
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    
     if action in ("sup_ok", "sup_ed", "sup_en") and len(parts) == 3:
         _, uid_str, token = parts
         draft = await _load_pending_admin_draft(token)
