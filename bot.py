@@ -2637,7 +2637,7 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
         try:
             await context.bot.send_message(
                 chat_id=target_uid,
-                text=f"💬 <b>AURA Support Reply:</b>\n{final_body}{footer}",
+                text=f"💬 <b>AURA Support Reply:</b>\n\n{final_body}{footer}",
                 parse_mode=ParseMode.HTML,
             )
             await _update_admin_draft_status_in_db(token, "sent")
