@@ -5262,7 +5262,7 @@ def build_application() -> Application:
     app.add_handler(
         CallbackQueryHandler(
             admin_support_action_callback, 
-            pattern=r"^sup_(?:tr|rp|ok|ed|en)(?:_close|:|$)"
+            pattern=r"^sup_(?:tr|rp|ok|ed|en)(?:_close|:|$)",
         )
     )
     app.add_handler(
