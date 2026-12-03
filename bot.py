@@ -2772,7 +2772,7 @@ async def _deliver_bilingual_support_reply(
     try:
         await bot.send_message(
             chat_id=target_uid,
-            text=f"💬 <b>AURA Support Reply:</b>\n{body}{footer}",
+            text=f"💬 <b>AURA Support Reply:</b>\n\n{body}{footer}",
             parse_mode=ParseMode.HTML,
         )
         await _record_support_ticket_reply(
