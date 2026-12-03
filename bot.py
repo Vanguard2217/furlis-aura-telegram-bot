@@ -2556,7 +2556,7 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
             translated = f"(Already in English or auto-detected {user_lang}): {src_text}"
 
         dismiss_kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(bold_btn("⬅️ Back / ✖️ Close"), callback_data="sup_tr_close")]]
+            [[InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_tr_close")]]
         )
         await context.bot.send_message(
             chat_id=admin_chat_id,
@@ -5259,7 +5259,7 @@ def build_application() -> Application:
 
     # Admin two-way support command, inline support callbacks & reply/guided handler
     app.add_handler(CommandHandler("reply", admin_reply_command))
-    app.add_handler(CallbackQueryHandler(admin_support_action_callback, pattern=r"^sup_(tr|rp|ok|ed|en):"))
+    app.add_handler(CallbackQueryHandler(admin_support_action_callback, pattern=r"^sup_(tr|rp|ok|ed|en)(_close|:|$)"))
 
     # Standalone panel / card / action callbacks outside active conversation
     app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^panel:(profile|settings)$"))
