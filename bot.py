@@ -2531,7 +2531,7 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
     parts = query.data.split(":")
     action = parts[0]
 
-    if action == "sup_tr" and len(parts) == 3:
+if action == "sup_tr" and len(parts) == 3:
         _, tkt_id, uid_str = parts
         try:
             target_uid = int(uid_str)
@@ -5262,7 +5262,7 @@ def build_application() -> Application:
     app.add_handler(
         CallbackQueryHandler(
             admin_support_action_callback, 
-            pattern=r"^sup_(tr|rp|ok|ed|en):",
+            pattern=r"^sup_(?:tr|rp|ok|ed|en)(?:_close|:|$)",
         )
     )
     app.add_handler(
