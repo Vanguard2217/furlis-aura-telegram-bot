@@ -2604,6 +2604,9 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
             "telegram_id": target_uid,
             "user_lang": user_lang,
         }
+        cancel_kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_rp_cancel")]]
+        )        
         tkt_label = f" for <code>{resolved_tkt}</code>" if resolved_tkt else ""
         await context.bot.send_message(
             chat_id=admin_chat_id,
@@ -2612,9 +2615,29 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
                 f"(User <code>{target_uid}</code>, lang={user_lang}):"
             ),
             parse_mode=ParseMode.HTML,
+            reply_markup=cancel_kb,            
         )
         return
-    
+    if action == "sup_rp_cancel":
+        ADMIN_AWAITING_REPLY_CONTEXT.pop(admin_chat_id, None)
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        return     
+        
+    if action == "sup_prev_cancel" and len(parts) == 3:
+        _, _, token = parts
+        PENDING_ADMIN_REPLIES.pop(token, None)
+        await _update_admin_draft_status_in_db(token, "cancelled")
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        return
+        
     if action in ("sup_ok", "sup_ed", "sup_en") and len(parts) == 3:
         _, uid_str, token = parts
         draft = await _load_pending_admin_draft(token)
@@ -2757,6 +2780,9 @@ async def _stage_guided_reply_preview(
                 InlineKeyboardButton(bold_btn("✏️ Edit Reply"), callback_data=f"sup_ed:{target_uid}:{token}"),
                 InlineKeyboardButton(bold_btn("🌐 Send English Only"), callback_data=f"sup_en:{target_uid}:{token}"),
             ],
+            [
+                InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data=f"sup_prev_cancel:{target_uid}:{token}"),
+            ],            
         ]
     )
     await bot.send_message(
@@ -5299,7 +5325,7 @@ def build_application() -> Application:
     app.add_handler(
         CallbackQueryHandler(
             admin_support_action_callback, 
-            pattern=r"^sup_(?:tr|rp|ok|ed|en)(?:_close|:|$)",
+            pattern=r"^sup_(?:tr|rp|ok|ed|en|prev)(?:_close|_cancel|:|$)",
         )
     )
     app.add_handler(
