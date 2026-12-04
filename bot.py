@@ -3033,7 +3033,7 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
             final_tkt_id = resolved_tkt_id or tkt_id
             tkt_line = f"• <b>Ticket ID:</b> <code>{final_tkt_id}</code> (Reopened)\n" if final_tkt_id else ""
             reply_cmd_hint = f"/reply {final_tkt_id} &lt;message&gt;" if final_tkt_id else f"/reply {telegram_id} &lt;message&gt;"
-            await context.bot.send_message(-
+            await context.bot.send_message(
                 chat_id=admin_chat_id,
                 text=(
                     f"🔁 <b>AURA Support Follow-Up</b>\n\n"
