@@ -107,7 +107,7 @@ MIN_AGE_YEARS = 18
 TICKET_ID_PATTERN = re.compile(r"^TKT-\d{8}-[A-Z0-9]{4}$", re.IGNORECASE)
 
 # Conversation states
-LANG, DOB, LOCATION, RASI, EDIT_VALUE, FEEDBACK_TEXT = range(6)
+LANG, DOB, LOCATION, RASI, EDIT_VALUE, FEEDBACK_TEXT, FOLLOWUP_TEXT = range(7)
 
 DIVIDER_LINE = "━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n"
 
@@ -731,6 +731,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>Help & Feedback</b>",
         "help_prompt": "Type your feedback, question, or support request right here in chat and send it.",
         "help_received": "🙏 <b>Thank you!</b> Your message has been received and logged.\n\nTicket ID: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 Reply",
+        "btn_user_resolved": "✅ Resolved",
+        "followup_prompt": "💬 <b>Follow-Up on Ticket <code>{ticket_id}</code></b>\n\nType your reply below to send it directly to our support team:",
+        "followup_sent": "🙏 <b>Follow-up sent!</b> Your reply has been added to Ticket <code>{ticket_id}</code> and reopened for our team.",
+        "csat_prompt": "🙏 <b>Thank you for confirming!</b>\n\nHow satisfied were you with our support on Ticket <code>{ticket_id}</code>? Tap a rating below (1 = Poor, 5 = Excellent):",
+        "csat_thanks": "🌟 <b>Thank you for your {rating}/5 rating!</b>\n\nTicket <code>{ticket_id}</code> is now marked as <b>Resolved</b>.",
         "dpdpa_title": "🔒 <b>Privacy & Data (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
@@ -807,6 +813,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>உதவி & கருத்து</b>",
         "help_prompt": "உங்கள் கருத்து, கேள்வி அல்லது உதவி கோரிக்கையை இங்கே நேரடியாக தட்டச்சு செய்து அனுப்பவும்.",
         "help_received": "🙏 <b>நன்றி!</b> உங்கள் செய்தி பெறப்பட்டு பதிவு செய்யப்பட்டுள்ளது.\n\nடிக்கெட் எண்: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 பதில் அனுப்பு",
+        "btn_user_resolved": "✅ தீர்வு காணப்பட்டது",
+        "followup_prompt": "💬 <b>டிக்கெட் <code>{ticket_id}</code> — தொடர் பதில்</b>\n\nஉங்கள் பதிலை கீழே தட்டச்சு செய்து அனுப்பவும்:",
+        "followup_sent": "🙏 <b>தொடர் பதில் அனுப்பப்பட்டது!</b> உங்கள் செய்தி டிக்கெட் <code>{ticket_id}</code> உடன் இணைக்கப்பட்டு மீண்டும் திறக்கப்பட்டுள்ளது.",
+        "csat_prompt": "🙏 <b>உறுதிப்படுத்தியதற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> சேவையில் உங்கள் திருப்தி நிலையைத் தேர்ந்தெடுக்கவும் (1 = குறைவு, 5 = மிகச்சிறப்பு):",
+        "csat_thanks": "🌟 <b>உங்கள் {rating}/5 மதிப்பீட்டிற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> <b>தீர்க்கப்பட்டது</b> எனப் பதிவு செய்யப்பட்டது.",
         "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>வயது தகுதி:</b> <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு (18+)</b> மட்டுமே.\n"
@@ -883,6 +895,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>सहायता व प्रतिक्रिया</b>",
         "help_prompt": "अपनी प्रतिक्रिया, प्रश्न या सहायता अनुरोध यहीं चैट में टाइप करके भेजें।",
         "help_received": "🙏 <b>धन्यवाद!</b> आपका संदेश प्राप्त हो गया है और दर्ज कर लिया गया है।\n\nटिकट आईडी: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 उत्तर दें",
+        "btn_user_resolved": "✅ हल हो गया",
+        "followup_prompt": "💬 <b>टिकट <code>{ticket_id}</code> पर अनुवर्ती उत्तर</b>\n\nहमारी सहायता टीम को भेजने के लिए अपना संदेश नीचे लिखें:",
+        "followup_sent": "🙏 <b>उत्तर भेज दिया गया!</b> आपका संदेश टिकट <code>{ticket_id}</code> में जोड़ दिया गया है और टिकट पुनः खोल दिया गया है।",
+        "csat_prompt": "🙏 <b>पुष्टि करने के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> पर हमारी सहायता से आप कितने संतुष्ट हैं? नीचे रेटिंग चुनें (1 = खराब, 5 = उत्कृष्ट):",
+        "csat_thanks": "🌟 <b>आपकी {rating}/5 रेटिंग के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> अब <b>हल (Resolved)</b> के रूप में चिह्नित है।",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>पात्रता:</b> केवल <b>18 वर्ष और उससे अधिक आयु (18+)</b> के लिए।\n"
@@ -959,6 +977,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>సహాయం & అభిప్రాయం</b>",
         "help_prompt": "మీ అభిప్రాయం, ప్రశ్న లేదా సహాయ అభ్యర్థనను ఇక్కడే చాట్‌లో టైప్ చేసి పంపండి.",
         "help_received": "🙏 <b>ధన్యవాదాలు!</b> మీ సందేశం అందింది మరియు నమోదు చేయబడింది.\n\nటికెట్ ID: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 ప్రత్యుత్తరం",
+        "btn_user_resolved": "✅ పరిష్కరించబడింది",
+        "followup_prompt": "💬 <b>టికెట్ <code>{ticket_id}</code> — తదుపరి సందేశం</b>\n\nమా సపోర్ట్ టీమ్‌కు పంపడానికి మీ సందేశాన్ని క్రింద టైప్ చేయండి:",
+        "followup_sent": "🙏 <b>మీ సందేశం పంపబడింది!</b> ఇది టికెట్ <code>{ticket_id}</code> కు జతచేయబడి తిరిగి తెరవబడింది.",
+        "csat_prompt": "🙏 <b>ధృవీకరించినందుకు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> సపోర్ట్‌పై మీ సంతృప్తిని రేట్ చేయండి (1 = అసంతృప్తి, 5 = అద్భుతం):",
+        "csat_thanks": "🌟 <b>మీ {rating}/5 రేటింగ్‌కు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> ఇప్పుడు <b>పరిష్కరించబడింది (Resolved)</b>.",
         "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>అర్హత:</b> <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు (18+)</b> ఉన్నవారికి మాత్రమే.\n"
@@ -1035,6 +1059,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>ಬೆಂಬಲ & ಪ್ರತಿಕ್ರಿಯೆ</b>",
         "help_prompt": "ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ, ಪ್ರಶ್ನೆ ಅಥವಾ ಸಹಾಯ ವಿನಂತಿಯನ್ನು ಇಲ್ಲಿಯೇ ಚಾಟ್‌ನಲ್ಲಿ ಟೈಪ್ ಮಾಡಿ ಕಳುಹಿಸಿ.",
         "help_received": "🙏 <b>ಧನ್ಯವಾದಗಳು!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಸ್ವೀಕರಿಸಲಾಗಿದೆ ಮತ್ತು ದಾಖಲಿಸಲಾಗಿದೆ.\n\nಟಿಕೆಟ್ ID: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 ಉತ್ತರಿಸಿ",
+        "btn_user_resolved": "✅ ಪರಿಹರಿಸಲಾಗಿದೆ",
+        "followup_prompt": "💬 <b>ಟಿಕೆಟ್ <code>{ticket_id}</code> — ಮುಂದುವರಿದ ಉತ್ತರ</b>\n\nನಮ್ಮ ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಲು ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ:",
+        "followup_sent": "🙏 <b>ಉತ್ತರ ಕಳುಹಿಸಲಾಗಿದೆ!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಟಿಕೆಟ್ <code>{ticket_id}</code> ಗೆ ಸೇರಿಸಿ ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ.",
+        "csat_prompt": "🙏 <b>ದೃಢೀಕರಿಸಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಬೆಂಬಲದ ಬಗ್ಗೆ ನಿಮ್ಮ ತೃಪ್ತಿಯನ್ನು ರೇಟ್ ಮಾಡಿ (1 = ಕಳಪೆ, 5 = ಅತ್ಯುತ್ತಮ):",
+        "csat_thanks": "🌟 <b>ನಿಮ್ಮ {rating}/5 ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಈಗ <b>ಪರಿಹರಿಸಲಾಗಿದೆ (Resolved)</b>.",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>ಅರ್ಹತೆ:</b> <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ (18+)</b> ಮಾತ್ರ.\n"
@@ -1111,6 +1141,12 @@ WELCOME_COPY = {
         "help_title": "💬 <b>സഹായവും പ്രതികരണവും</b>",
         "help_prompt": "നിങ്ങളുടെ അഭിപ്രായം, ചോദ്യം അല്ലെങ്കിൽ സഹായ അഭ്യർത്ഥന ഇവിടെത്തന്നെ ചാറ്റിൽ ടൈപ്പ് ചെയ്ത് അയയ്ക്കുക.",
         "help_received": "🙏 <b>നന്ദി!</b> നിങ്ങളുടെ സന്ദേശം ലഭിക്കുകയും രേഖപ്പെടുത്തുകയും ചെയ്തിട്ടുണ്ട്.\n\nടിക്കറ്റ് ID: <code>{ticket_id}</code>",
+        "btn_user_reply": "💬 മറുപടി നൽകുക",
+        "btn_user_resolved": "✅ പരിഹരിച്ചു",
+        "followup_prompt": "💬 <b>ടിക്കറ്റ് <code>{ticket_id}</code> — തുടർ മറുപടി</b>\n\nഞങ്ങളുടെ സപ്പോർട്ട് ടീമിന് അയയ്ക്കാൻ നിങ്ങളുടെ മറുപടി താഴെ ടൈപ്പ് ചെയ്യുക:",
+        "followup_sent": "🙏 <b>മറുപടി അയച്ചു!</b> നിങ്ങളുടെ സന്ദേശം ടിക്കറ്റ് <code>{ticket_id}</code>-ൽ ചേർത്ത് വീണ്ടും തുറന്നിരിക്കുന്നു.",
+        "csat_prompt": "🙏 <b>സ്ഥിരീകരിച്ചതിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> സപ്പോർട്ടിൽ നിങ്ങൾ എത്രത്തോളം സംതൃപ്തനാണ്? താഴെ റേറ്റിംഗ് നൽകുക (1 = മോശം, 5 = മികച്ചത്):",
+        "csat_thanks": "🌟 <b>നിങ്ങളുടെ {rating}/5 റേറ്റിംഗിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> ഇപ്പോൾ <b>പരിഹരിച്ചു (Resolved)</b> എന്ന് രേഖപ്പെടുത്തി.",
         "dpdpa_title": "🔒 <b>സ്വകാര്യത & ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>യോഗ്യത:</b> <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക് (18+)</b> മാത്രം.\n"
@@ -1170,6 +1206,7 @@ EXPECTED_SUPPORT_TICKET_DDL_COLUMNS = [
     ("original_message", "TEXT"),
     ("english_translation", "TEXT"),
     ("status", "VARCHAR(24) DEFAULT 'open'"),
+    ("csat_rating", "SMALLINT"),
     ("email_dispatched", "BOOLEAN DEFAULT FALSE"),
     ("created_at", "TIMESTAMPTZ DEFAULT NOW()"),
     ("closed_at", "TIMESTAMPTZ"),
@@ -1873,6 +1910,7 @@ async def ensure_subscribers_schema() -> None:
             original_message TEXT,
             english_translation TEXT,
             status VARCHAR(24) DEFAULT 'open',
+            csat_rating SMALLINT,
             email_dispatched BOOLEAN DEFAULT FALSE,
             created_at TIMESTAMPTZ DEFAULT NOW(),
             closed_at TIMESTAMPTZ
