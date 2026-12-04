@@ -2623,12 +2623,74 @@ async def _reopen_ticket_with_followup_in_db(
     telegram_id: int,
     followup_text: str,
 ) -> Optional[dict]:
-    norm_id = (ticket_id or "").strip().upper() if ticket_id and ticket_id.upper() != "NONE" else None
+    norm_id = (ticket_id or "").strip().upper() if ticket_id and ticket_id.strip().upper() != "NONE" else None
     existing_row = await _lookup_ticket_in_db(norm_id) if norm_id else None
+    if not existing_row and not norm_id:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT * FROM support_tickets
+                    WHERE telegram_id = $1
+                    ORDER BY created_at DESC NULLS LAST
+                    LIMIT 1;
+                    """,
+                    telegram_id,
+                )
+                if row:
+                    existing_row = dict(row)
+                    norm_id = (existing_row.get("ticket_id") or "").strip().upper() or None
+        except Exception as exc:
+            logger.error("Failed resolving latest ticket for user=%s: %s", telegram_id, exc)
+
     if norm_id and norm_id in SUPPORT_TICKET_STORE:
         SUPPORT_TICKET_STORE[norm_id]["status"] = "open"
         prev_msg = SUPPORT_TICKET_STORE[norm_id].get("message_text") or ""
         SUPPORT_TICKET_STORE[norm_id]["message_text"] = f"{prev_msg}\n\n[User Follow-Up]: {followup_text}".strip()
+
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            set_parts: list[str] = []
+            if "status" in cols:
+                set_parts.append("status = 'open'")
+            if "closed_at" in cols:
+                set_parts.append("closed_at = NULL")
+            if "message_text" in cols:
+                set_parts.append("message_text = COALESCE(message_text, '') || $1")
+            if set_parts:
+                append_block = f"\n\n[User Follow-Up]: {followup_text}"
+                if norm_id and "ticket_id" in cols:
+                    await conn.execute(
+                        f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($2);",
+                        append_block,
+                        norm_id,
+                    )
+                else:
+                    await conn.execute(
+                        f"""
+                        UPDATE support_tickets
+                        SET {', '.join(set_parts)}
+                        WHERE id = (
+                            SELECT id FROM support_tickets
+                            WHERE telegram_id = $2
+                            ORDER BY created_at DESC NULLS LAST
+                            LIMIT 1
+                        );
+                        """,
+                        append_block,
+                        telegram_id,
+                    )
+    except Exception as exc:
+        logger.error("Failed reopening ticket (%s, uid=%s): %s", norm_id, telegram_id, exc)
+
+    merged_ticket = dict(existing_row) if existing_row else {}
+    if norm_id:
+        merged_ticket.setdefault("ticket_id", norm_id)
+    merged_ticket["status"] = "open"
+    return merged_ticket or None
     try:
         pool = await get_db_pool()
         async with pool.acquire() as conn:
@@ -2808,7 +2870,9 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
         english_translation = followup_body
 
     prior_ticket = await _reopen_ticket_with_followup_in_db(tkt_id, telegram_id, followup_body)
-    prior_orig = ((prior_ticket or {}).get("original_message") or "").strip()
+    prior_orig = (
+        ((prior_ticket or {}).get("original_message") or (prior_ticket or {}).get("message_text") or "").strip()
+    )
     prior_context_block = ""
     if prior_orig:
         snippet = prior_orig[:260] + ("…" if len(prior_orig) > 260 else "")
