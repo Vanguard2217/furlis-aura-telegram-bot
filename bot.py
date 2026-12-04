@@ -3013,6 +3013,13 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
         english_translation = followup_body
 
     prior_ticket = await _reopen_ticket_with_followup_in_db(tkt_id, telegram_id, followup_body)
+    effective_tkt_id: Optional[str] = (
+        ((prior_ticket or {}).get("ticket_id") or tkt_id or "").strip().upper() or None
+    )
+    if effective_tkt_id == "NONE":
+        effective_tkt_id = None
+
+    display_tkt = effective_tkt_id or "Support"
     prior_orig = (
         ((prior_ticket or {}).get("original_message") or (prior_ticket or {}).get("message_text") or "").strip()
     )
@@ -3022,7 +3029,16 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
         prior_context_block = f"\n\n<b>Prior Ticket Context:</b>\n<i>{snippet}</i>"
 
     admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
-    if not admin_cfg_err and admin_chat_id is not None:
+    forward_failed_reason: Optional[str] = None
+    if admin_cfg_err or admin_chat_id is None:
+        forward_failed_reason = admin_cfg_err or "ADMIN_SUPPORT_CHAT_ID is missing or unset"
+        logger.error(
+            "ADMIN_SUPPORT_CHAT_ID follow-up forward skipped for ticket=%s uid=%s: %s",
+            effective_tkt_id or "NONE",
+            telegram_id,
+            forward_failed_reason,
+        )
+    else:
         try:
             lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
             translation_section = (
@@ -3030,9 +3046,12 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
                 if _is_meaningful_translation(followup_body, english_translation, "en")
                 else ""
             )
-            final_tkt_id = resolved_tkt_id or tkt_id
-            tkt_line = f"• <b>Ticket ID:</b> <code>{final_tkt_id}</code> (Reopened)\n" if final_tkt_id else ""
-            reply_cmd_hint = f"/reply {final_tkt_id} &lt;message&gt;" if final_tkt_id else f"/reply {telegram_id} &lt;message&gt;"
+            tkt_line = f"• <b>Ticket ID:</b> <code>{effective_tkt_id}</code> (Reopened)\n" if effective_tkt_id else ""
+            reply_cmd_hint = (
+                f"/reply {effective_tkt_id} &lt;message&gt;"
+                if effective_tkt_id
+                else f"/reply {telegram_id} &lt;message&gt;"
+            )
             await context.bot.send_message(
                 chat_id=admin_chat_id,
                 text=(
@@ -3046,18 +3065,36 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
                     f"<i>Use buttons below, reply to this message, or use {reply_cmd_hint}</i>"
                 ),
                 parse_mode=ParseMode.HTML,
-                reply_markup=_build_admin_support_keyboard(final_tkt_id or "NONE", telegram_id),
+                reply_markup=_build_admin_support_keyboard(effective_tkt_id or "NONE", telegram_id),
+            )
+            logger.info(
+                "Admin support follow-up forwarded to chat_id=%s for ticket=%s uid=%s",
+                admin_chat_id,
+                effective_tkt_id or "NONE",
+                telegram_id,
             )
         except Exception as exc:
-            logger.error("Failed forwarding user follow-up to admin chat=%s: %s", admin_chat_id, exc)
+            forward_failed_reason = str(exc)
+            logger.error(
+                "Failed forwarding user follow-up to admin chat=%s for ticket=%s uid=%s: %s",
+                admin_chat_id,
+                effective_tkt_id or "NONE",
+                telegram_id,
+                exc,
+            )
 
     context.user_data.pop("followup_ticket_id", None)
     context.user_data.pop("awaiting_followup", None)
     done_kb = InlineKeyboardMarkup(
-        [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id or 'NONE'}")]]
+        [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{effective_tkt_id or 'NONE'}")]]
+    )
+    status_note = (
+        f"\n\n<i>⚠️ Admin delivery notice: {forward_failed_reason}</i>"
+        if forward_failed_reason
+        else ""
     )
     await update.message.reply_text(
-        f"{hdr}{c['followup_sent'].format(ticket_id=display_tkt)}",
+        f"{hdr}{c['followup_sent'].format(ticket_id=display_tkt)}{status_note}",
         parse_mode=ParseMode.HTML,
         reply_markup=done_kb,
     )
