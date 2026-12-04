@@ -2570,6 +2570,292 @@ def _build_admin_support_keyboard(ticket_id: str, telegram_id: int) -> InlineKey
     )
 
 
+def _build_user_support_reply_keyboard(lang: str, ticket_id: Optional[str]) -> InlineKeyboardMarkup:
+    c = copy_for(lang)
+    clean_tkt = (ticket_id or "NONE").upper()
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    bold_btn(c["btn_user_reply"]),
+                    callback_data=f"usr_sup_rp:{clean_tkt}",
+                ),
+                InlineKeyboardButton(
+                    bold_btn(c["btn_user_resolved"]),
+                    callback_data=f"usr_sup_res:{clean_tkt}",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    bold_btn(c["back_simple"]),
+                    callback_data=f"usr_sup_back:{clean_tkt}",
+                ),
+            ],
+        ]
+    )
+
+
+def _build_user_csat_keyboard(lang: str, ticket_id: Optional[str]) -> InlineKeyboardMarkup:
+    c = copy_for(lang)
+    clean_tkt = (ticket_id or "NONE").upper()
+    stars_row = [
+        InlineKeyboardButton(
+            bold_btn(f"{score} ⭐"),
+            callback_data=f"usr_sup_csat:{clean_tkt}:{score}",
+        )
+        for score in range(1, 6)
+    ]
+    return InlineKeyboardMarkup(
+        [
+            stars_row,
+            [
+                InlineKeyboardButton(
+                    bold_btn(c["back_simple"]),
+                    callback_data=f"usr_sup_back:{clean_tkt}",
+                ),
+            ],
+        ]
+    )
+
+
+async def _reopen_ticket_with_followup_in_db(
+    ticket_id: Optional[str],
+    telegram_id: int,
+    followup_text: str,
+) -> Optional[dict]:
+    norm_id = (ticket_id or "").strip().upper() if ticket_id and ticket_id.upper() != "NONE" else None
+    existing_row = await _lookup_ticket_in_db(norm_id) if norm_id else None
+    if norm_id and norm_id in SUPPORT_TICKET_STORE:
+        SUPPORT_TICKET_STORE[norm_id]["status"] = "open"
+        prev_msg = SUPPORT_TICKET_STORE[norm_id].get("message_text") or ""
+        SUPPORT_TICKET_STORE[norm_id]["message_text"] = f"{prev_msg}\n\n[User Follow-Up]: {followup_text}".strip()
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            set_parts: list[str] = []
+            if "status" in cols:
+                set_parts.append("status = 'open'")
+            if "closed_at" in cols:
+                set_parts.append("closed_at = NULL")
+            if "message_text" in cols:
+                set_parts.append("message_text = COALESCE(message_text, '') || $1")
+            if set_parts:
+                append_block = f"\n\n[User Follow-Up]: {followup_text}"
+                if norm_id and "ticket_id" in cols:
+                    await conn.execute(
+                        f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($2);",
+                        append_block,
+                        norm_id,
+                    )
+                else:
+                    await conn.execute(
+                        f"""
+                        UPDATE support_tickets
+                        SET {', '.join(set_parts)}
+                        WHERE id = (
+                            SELECT id FROM support_tickets
+                            WHERE telegram_id = $2
+                            ORDER BY created_at DESC NULLS LAST
+                            LIMIT 1
+                        );
+                        """,
+                        append_block,
+                        telegram_id,
+                    )
+    except Exception as exc:
+        logger.error("Failed reopening ticket (%s, uid=%s): %s", norm_id, telegram_id, exc)
+    return existing_row
+
+
+async def _resolve_ticket_with_csat_in_db(
+    ticket_id: Optional[str],
+    telegram_id: int,
+    csat_rating: int,
+) -> None:
+    norm_id = (ticket_id or "").strip().upper() if ticket_id and ticket_id.upper() != "NONE" else None
+    if norm_id and norm_id in SUPPORT_TICKET_STORE:
+        SUPPORT_TICKET_STORE[norm_id]["status"] = "resolved"
+        SUPPORT_TICKET_STORE[norm_id]["csat_rating"] = csat_rating
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            cols = await _reconcile_support_tickets_columns(conn)
+            set_parts: list[str] = []
+            if "status" in cols:
+                set_parts.append("status = 'resolved'")
+            if "csat_rating" in cols:
+                set_parts.append("csat_rating = $1")
+            if "closed_at" in cols:
+                set_parts.append("closed_at = NOW()")
+            if not set_parts:
+                return
+            if norm_id and "ticket_id" in cols:
+                await conn.execute(
+                    f"UPDATE support_tickets SET {', '.join(set_parts)} WHERE UPPER(ticket_id) = UPPER($2);",
+                    csat_rating,
+                    norm_id,
+                )
+            else:
+                await conn.execute(
+                    f"""
+                    UPDATE support_tickets
+                    SET {', '.join(set_parts)}
+                    WHERE id = (
+                        SELECT id FROM support_tickets
+                        WHERE telegram_id = $2
+                        ORDER BY created_at DESC NULLS LAST
+                        LIMIT 1
+                    );
+                    """,
+                    csat_rating,
+                    telegram_id,
+                )
+    except Exception as exc:
+        logger.error("Failed resolving ticket with CSAT (%s, uid=%s): %s", norm_id, telegram_id, exc)
+
+
+async def user_support_reply_action_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    if not query or not query.data:
+        return ConversationHandler.END
+    await query.answer()
+
+    parts = query.data.split(":")
+    action = parts[0]
+    tkt_id = parts[1].upper() if len(parts) > 1 else "NONE"
+    display_tkt = tkt_id if tkt_id != "NONE" else "Support"
+    telegram_id = query.from_user.id
+
+    lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
+    c = copy_for(lang)
+    hdr = get_card_header(lang)
+
+    if action == "usr_sup_back":
+        context.user_data.pop("followup_ticket_id", None)
+        context.user_data.pop("awaiting_followup", None)
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        return ConversationHandler.END
+
+    if action == "usr_sup_res":
+        context.user_data.pop("followup_ticket_id", None)
+        context.user_data.pop("awaiting_followup", None)
+        csat_text = f"{hdr}{c['csat_prompt'].format(ticket_id=display_tkt)}"
+        csat_kb = _build_user_csat_keyboard(lang, tkt_id)
+        await safe_edit_or_reply(update, context, csat_text, reply_markup=csat_kb, preserve_source_message=False)
+        return ConversationHandler.END
+
+    if action == "usr_sup_csat" and len(parts) >= 3:
+        try:
+            score = max(1, min(5, int(parts[2])))
+        except ValueError:
+            score = 5
+        await _resolve_ticket_with_csat_in_db(tkt_id, telegram_id, score)
+        thanks_text = f"{hdr}{c['csat_thanks'].format(rating=score, ticket_id=display_tkt)}"
+        done_kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id}")]]
+        )
+        await safe_edit_or_reply(update, context, thanks_text, reply_markup=done_kb, preserve_source_message=False)
+        return ConversationHandler.END
+
+    if action == "usr_sup_rp":
+        context.user_data.pop("editing_field", None)
+        context.user_data.pop("awaiting_feedback", None)
+        context.user_data["followup_ticket_id"] = None if tkt_id == "NONE" else tkt_id
+        context.user_data["awaiting_followup"] = True
+        prompt_text = f"{hdr}{c['followup_prompt'].format(ticket_id=display_tkt)}"
+        prompt_kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id}")]]
+        )
+        await safe_edit_or_reply(update, context, prompt_text, reply_markup=prompt_kb, preserve_source_message=True)
+        return FOLLOWUP_TEXT
+
+    return ConversationHandler.END
+
+
+async def save_user_followup_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    followup_body = (update.message.text or "").strip()
+    user = update.effective_user
+    telegram_id = user.id
+    username = user.username or user.first_name or ""
+
+    lang, _ = await _get_user_lang_and_row(telegram_id, context.user_data.get("lang", "en"))
+    c = copy_for(lang)
+    hdr = get_card_header(lang)
+
+    tkt_id: Optional[str] = context.user_data.get("followup_ticket_id")
+    display_tkt = (tkt_id or "Support").upper()
+
+    if not followup_body:
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id or 'NONE'}")]]
+        )
+        await update.message.reply_text(
+            f"{hdr}{c['followup_prompt'].format(ticket_id=display_tkt)}",
+            parse_mode=ParseMode.HTML,
+            reply_markup=kb,
+        )
+        return FOLLOWUP_TEXT
+
+    english_translation = await translate_text_resilient(
+        followup_body, "auto", "en", allow_phonetic_fallback=False
+    )
+    if not _is_meaningful_translation(followup_body, english_translation, "en"):
+        english_translation = followup_body
+
+    prior_ticket = await _reopen_ticket_with_followup_in_db(tkt_id, telegram_id, followup_body)
+    prior_orig = ((prior_ticket or {}).get("original_message") or "").strip()
+    prior_context_block = ""
+    if prior_orig:
+        snippet = prior_orig[:260] + ("…" if len(prior_orig) > 260 else "")
+        prior_context_block = f"\n\n<b>Prior Ticket Context:</b>\n<i>{snippet}</i>"
+
+    admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if not admin_cfg_err and admin_chat_id is not None:
+        try:
+            lang_eng_name = LANG_NAMES_ENGLISH.get(lang, lang)
+            translation_section = (
+                f"\n🌐 <b>English Translation:</b>\n{english_translation}"
+                if _is_meaningful_translation(followup_body, english_translation, "en")
+                else ""
+            )
+            tkt_line = f"• <b>Ticket ID:</b> <code>{tkt_id}</code> (Reopened)\n" if tkt_id else ""
+            reply_cmd_hint = f"/reply {tkt_id} &lt;message&gt;" if tkt_id else f"/reply {telegram_id} &lt;message&gt;"
+            await context.bot.send_message(
+                chat_id=admin_chat_id,
+                text=(
+                    f"🔁 <b>AURA Support Follow-Up</b>\n\n"
+                    f"{tkt_line}"
+                    f"• <b>User ID:</b> <code>{telegram_id}</code> ({username})\n"
+                    f"• <b>Lang:</b> {lang_eng_name} ({lang})\n\n"
+                    f"<b>Follow-Up Message:</b>\n{followup_body}"
+                    f"{translation_section}"
+                    f"{prior_context_block}\n\n"
+                    f"<i>Use buttons below, reply to this message, or use {reply_cmd_hint}</i>"
+                ),
+                parse_mode=ParseMode.HTML,
+                reply_markup=_build_admin_support_keyboard(tkt_id or "NONE", telegram_id),
+            )
+        except Exception as exc:
+            logger.error("Failed forwarding user follow-up to admin chat=%s: %s", admin_chat_id, exc)
+
+    context.user_data.pop("followup_ticket_id", None)
+    context.user_data.pop("awaiting_followup", None)
+    done_kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id or 'NONE'}")]]
+    )
+    await update.message.reply_text(
+        f"{hdr}{c['followup_sent'].format(ticket_id=display_tkt)}",
+        parse_mode=ParseMode.HTML,
+        reply_markup=done_kb,
+    )
+    return ConversationHandler.END
+
+
 async def admin_support_action_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     query = update.callback_query
     if not query or not query.data:
@@ -2773,11 +3059,13 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
                 logged_localized = None
 
         footer = f"\n\n<i>Ticket: <code>{tkt_id}</code></i>" if tkt_id else ""
+        user_reply_kb = _build_user_support_reply_keyboard(user_lang, tkt_id)
         try:
             await context.bot.send_message(
                 chat_id=target_uid,
                 text=f"💬 <b>AURA Support Reply:</b>\n\n{final_body}{footer}",
                 parse_mode=ParseMode.HTML,
+                reply_markup=user_reply_kb,
             )
             await _update_admin_draft_status_in_db(token, "sent")
             await _record_support_ticket_reply(
@@ -2932,11 +3220,13 @@ async def _deliver_bilingual_support_reply(
 
 
     footer = f"\n\n<i>Ticket: <code>{ticket_id}</code></i>" if ticket_id else ""
+    user_reply_kb = _build_user_support_reply_keyboard(user_lang, ticket_id)
     try:
         await bot.send_message(
             chat_id=target_uid,
             text=f"💬 <b>AURA Support Reply:</b>\n\n{body}{footer}",
             parse_mode=ParseMode.HTML,
+            reply_markup=user_reply_kb,
         )
         await _record_support_ticket_reply(
             ticket_id=ticket_id,
@@ -4855,6 +5145,9 @@ async def handle_free_text_input(update: Update, context: ContextTypes.DEFAULT_T
             await admin_reply_to_forwarded_message(update, context)
         return ConversationHandler.END
 
+    if context.user_data.get("awaiting_followup"):
+        return await save_user_followup_message(update, context)
+
     if context.user_data.get("awaiting_feedback"):
         return await save_help_feedback_message(update, context)
 
@@ -5394,6 +5687,7 @@ def build_application() -> Application:
             CommandHandler("start", start_onboarding),
             CallbackQueryHandler(start_edit_field, pattern=r"^editfield:"),
             CallbackQueryHandler(open_help_feedback_panel, pattern=r"^menu:help_feedback$"),
+            CallbackQueryHandler(user_support_reply_action_callback, pattern=r"^usr_sup_rp:"),
         ],
         states={
             LANG: [
@@ -5421,6 +5715,11 @@ def build_application() -> Application:
                 CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, save_help_feedback_message),
             ],
+            FOLLOWUP_TEXT: [
+                CallbackQueryHandler(user_support_reply_action_callback, pattern=r"^usr_sup_"),
+                CallbackQueryHandler(back_navigation_callback, pattern=r"^back:"),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, save_user_followup_message),
+            ],
         },
         fallbacks=[
             CommandHandler("start", start_onboarding),
@@ -5447,6 +5746,14 @@ def build_application() -> Application:
         ),
         group=1,
     )
+    # User-side support reply lifecycle callbacks (Resolved / CSAT / Back outside active conversation)
+    app.add_handler(
+        CallbackQueryHandler(
+            user_support_reply_action_callback,
+            pattern=r"^usr_sup_(?:res|csat|back):",
+        )
+    )
+
     # Standalone panel / card / action callbacks outside active conversation
     app.add_handler(CallbackQueryHandler(open_profile_panel, pattern=r"^panel:(profile|settings)$"))
     app.add_handler(CallbackQueryHandler(open_gold_weather_panel, pattern=r"^panel:gold_weather$"))
