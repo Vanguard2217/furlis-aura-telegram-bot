@@ -735,8 +735,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ Resolved",
         "followup_prompt": "💬 <b>Follow-Up on Ticket <code>{ticket_id}</code></b>\n\nType your reply below to send it directly to our support team:",
         "followup_sent": "🙏 <b>Follow-up sent!</b> Your reply has been added to Ticket <code>{ticket_id}</code> and reopened for our team.",
-        "csat_prompt": "🙏 <b>Thank you for confirming!</b>\n\nHow satisfied were you with our support on Ticket <code>{ticket_id}</code>? Tap a rating below (1 = Poor, 5 = Excellent):",
-        "csat_thanks": "🌟 <b>Thank you for your {rating}/5 rating!</b>\n\nTicket <code>{ticket_id}</code> is now marked as <b>Resolved</b>.",
+        "btn_edit_csat": "✏️ Edit Ratings",
+        "csat_prompt": "🙏 <b>Thank you for confirming!</b>\n\nHow satisfied were you with our support on Ticket <code>{ticket_id}</code>? Tap a rating below (1 😞 = Poor, 5 🤩 = Excellent):",
+        "csat_thanks_low": "🙏 <b>We appreciate your {rating}/5 feedback.</b>\n\nWe are sorry we fell short of your expectations on Ticket <code>{ticket_id}</code>. Our support team will review your feedback to improve our assistance.",
+        "csat_thanks_mid": "🙏 <b>Thank you for your {rating}/5 rating!</b>\n\nTicket <code>{ticket_id}</code> is now marked as <b>Resolved</b>. We appreciate your input and will continue working to make our support even better.",
+        "csat_thanks_high": "🌟 <b>Thank you so much for your {rating}/5 rating!</b>\n\nTicket <code>{ticket_id}</code> is now marked as <b>Resolved</b>. We are delighted we could assist you!",
         "dpdpa_title": "🔒 <b>Privacy & Data (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>Eligibility:</b> Strictly for adults aged <b>18 years and above (18+)</b>.\n"
@@ -817,8 +820,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ தீர்வு காணப்பட்டது",
         "followup_prompt": "💬 <b>டிக்கெட் <code>{ticket_id}</code> — தொடர் பதில்</b>\n\nஉங்கள் பதிலை கீழே தட்டச்சு செய்து அனுப்பவும்:",
         "followup_sent": "🙏 <b>தொடர் பதில் அனுப்பப்பட்டது!</b> உங்கள் செய்தி டிக்கெட் <code>{ticket_id}</code> உடன் இணைக்கப்பட்டு மீண்டும் திறக்கப்பட்டுள்ளது.",
-        "csat_prompt": "🙏 <b>உறுதிப்படுத்தியதற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> சேவையில் உங்கள் திருப்தி நிலையைத் தேர்ந்தெடுக்கவும் (1 = குறைவு, 5 = மிகச்சிறப்பு):",
-        "csat_thanks": "🌟 <b>உங்கள் {rating}/5 மதிப்பீட்டிற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> <b>தீர்க்கப்பட்டது</b> எனப் பதிவு செய்யப்பட்டது.",
+        "btn_edit_csat": "✏️ மதிப்பீட்டை மாற்று",
+        "csat_prompt": "🙏 <b>உறுதிப்படுத்தியதற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> சேவையில் உங்கள் திருப்தி நிலையைத் தேர்ந்தெடுக்கவும் (1 😞 = குறைவு, 5 🤩 = மிகச்சிறப்பு):",
+        "csat_thanks_low": "🙏 <b>உங்கள் {rating}/5 மதிப்பீட்டிற்கு நன்றி.</b>\n\nடிக்கெட் <code>{ticket_id}</code> சேவையில் உங்கள் எதிர்பார்ப்பை பூர்த்தி செய்ய இயலாததற்கு வருந்துகிறோம். எங்கள் ஆதரவுக் குழு உங்கள் கருத்தை ஆய்வு செய்யும்.",
+        "csat_thanks_mid": "🙏 <b>உங்கள் {rating}/5 மதிப்பீட்டிற்கு நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> <b>தீர்க்கப்பட்டது</b> எனப் பதிவு செய்யப்பட்டது. எங்கள் சேவையை மேலும் மேம்படுத்த உங்கள் கருத்து உதவும்.",
+        "csat_thanks_high": "🌟 <b>உங்கள் {rating}/5 சிறந்த மதிப்பீட்டிற்கு மிக்க நன்றி!</b>\n\nடிக்கெட் <code>{ticket_id}</code> இப்போது <b>தீர்க்கப்பட்டது</b> எனப் பதிவு செய்யப்பட்டது. உங்களுக்கு உதவ முடிந்ததில் நாங்கள் மகிழ்ச்சியடைகிறோம்!",
         "dpdpa_title": "🔒 <b>தனியுரிமை & தரவு (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>வயது தகுதி:</b> <b>18 வயது மற்றும் அதற்கு மேற்பட்டவர்களுக்கு (18+)</b> மட்டுமே.\n"
@@ -899,8 +905,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ हल हो गया",
         "followup_prompt": "💬 <b>टिकट <code>{ticket_id}</code> पर अनुवर्ती उत्तर</b>\n\nहमारी सहायता टीम को भेजने के लिए अपना संदेश नीचे लिखें:",
         "followup_sent": "🙏 <b>उत्तर भेज दिया गया!</b> आपका संदेश टिकट <code>{ticket_id}</code> में जोड़ दिया गया है और टिकट पुनः खोल दिया गया है।",
-        "csat_prompt": "🙏 <b>पुष्टि करने के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> पर हमारी सहायता से आप कितने संतुष्ट हैं? नीचे रेटिंग चुनें (1 = खराब, 5 = उत्कृष्ट):",
-        "csat_thanks": "🌟 <b>आपकी {rating}/5 रेटिंग के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> अब <b>हल (Resolved)</b> के रूप में चिह्नित है।",
+        "btn_edit_csat": "✏️ रेटिंग बदलें",
+        "csat_prompt": "🙏 <b>पुष्टि करने के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> पर हमारी सहायता से आप कितने संतुष्ट हैं? नीचे रेटिंग चुनें (1 😞 = खराब, 5 🤩 = उत्कृष्ट):",
+        "csat_thanks_low": "🙏 <b>आपकी {rating}/5 प्रतिक्रिया के लिए धन्यवाद।</b>\n\nटिकट <code>{ticket_id}</code> पर आपकी अपेक्षाओं पर खरा न उतरने के लिए हमें खेद है। हमारी टीम इसमें सुधार के लिए आपकी प्रतिक्रिया की समीक्षा करेगी।",
+        "csat_thanks_mid": "🙏 <b>आपकी {rating}/5 रेटिंग के लिए धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> अब <b>हल (Resolved)</b> के रूप में चिह्नित है। हम अपनी सेवा को और बेहतर बनाने के लिए निरंतर प्रयासरत रहेंगे।",
+        "csat_thanks_high": "🌟 <b>आपकी शानदार {rating}/5 रेटिंग के लिए बहुत-बहुत धन्यवाद!</b>\n\nटिकट <code>{ticket_id}</code> अब <b>हल (Resolved)</b> के रूप में चिह्नित है। आपकी सहायता करके हमें बेहद खुशी हुई!",
         "dpdpa_title": "🔒 <b>गोपनीयता व डेटा (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>पात्रता:</b> केवल <b>18 वर्ष और उससे अधिक आयु (18+)</b> के लिए।\n"
@@ -981,8 +990,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ పరిష్కరించబడింది",
         "followup_prompt": "💬 <b>టికెట్ <code>{ticket_id}</code> — తదుపరి సందేశం</b>\n\nమా సపోర్ట్ టీమ్‌కు పంపడానికి మీ సందేశాన్ని క్రింద టైప్ చేయండి:",
         "followup_sent": "🙏 <b>మీ సందేశం పంపబడింది!</b> ఇది టికెట్ <code>{ticket_id}</code> కు జతచేయబడి తిరిగి తెరవబడింది.",
-        "csat_prompt": "🙏 <b>ధృవీకరించినందుకు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> సపోర్ట్‌పై మీ సంతృప్తిని రేట్ చేయండి (1 = అసంతృప్తి, 5 = అద్భుతం):",
-        "csat_thanks": "🌟 <b>మీ {rating}/5 రేటింగ్‌కు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> ఇప్పుడు <b>పరిష్కరించబడింది (Resolved)</b>.",
+        "btn_edit_csat": "✏️ రేటింగ్‌ను మార్చు",
+        "csat_prompt": "🙏 <b>ధృవీకరించినందుకు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> సపోర్ట్‌పై మీ సంతృప్తిని రేట్ చేయండి (1 😞 = అసంతృప్తి, 5 🤩 = అద్భుతం):",
+        "csat_thanks_low": "🙏 <b>మీ {rating}/5 అభిప్రాయానికి ధన్యవాదాలు.</b>\n\nటికెట్ <code>{ticket_id}</code> సపోర్ట్ మీ అంచనాలకు తగ్గట్టుగా లేనందుకు విచారిస్తున్నాము. మా బృందం దీనిపై సమీక్ష చేస్తుంది.",
+        "csat_thanks_mid": "🙏 <b>మీ {rating}/5 రేటింగ్‌కు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> ఇప్పుడు <b>పరిష్కరించబడింది (Resolved)</b>. మా సేవలను మరింత మెరుగుపరచడానికి మీ అభిప్రాయం ఉపయోగపడుతుంది.",
+        "csat_thanks_high": "🌟 <b>మీ అద్భుతమైన {rating}/5 రేటింగ్‌కు ధన్యవాదాలు!</b>\n\nటికెట్ <code>{ticket_id}</code> ఇప్పుడు <b>పరిష్కరించబడింది (Resolved)</b>. మీకు సహాయం చేయగలిగినందుకు సంతోషిస్తున్నాము!",
         "dpdpa_title": "🔒 <b>గోప్యత & డేటా (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>అర్హత:</b> <b>18 సంవత్సరాలు మరియు అంతకంటే ఎక్కువ వయస్సు (18+)</b> ఉన్నవారికి మాత్రమే.\n"
@@ -1063,8 +1075,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ ಪರಿಹರಿಸಲಾಗಿದೆ",
         "followup_prompt": "💬 <b>ಟಿಕೆಟ್ <code>{ticket_id}</code> — ಮುಂದುವರಿದ ಉತ್ತರ</b>\n\nನಮ್ಮ ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಲು ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಕೆಳಗೆ ಟೈಪ್ ಮಾಡಿ:",
         "followup_sent": "🙏 <b>ಉತ್ತರ ಕಳುಹಿಸಲಾಗಿದೆ!</b> ನಿಮ್ಮ ಸಂದೇಶವನ್ನು ಟಿಕೆಟ್ <code>{ticket_id}</code> ಗೆ ಸೇರಿಸಿ ಮತ್ತೆ ತೆರೆಯಲಾಗಿದೆ.",
-        "csat_prompt": "🙏 <b>ದೃಢೀಕರಿಸಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಬೆಂಬಲದ ಬಗ್ಗೆ ನಿಮ್ಮ ತೃಪ್ತಿಯನ್ನು ರೇಟ್ ಮಾಡಿ (1 = ಕಳಪೆ, 5 = ಅತ್ಯುತ್ತಮ):",
-        "csat_thanks": "🌟 <b>ನಿಮ್ಮ {rating}/5 ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಈಗ <b>ಪರಿಹರಿಸಲಾಗಿದೆ (Resolved)</b>.",
+        "btn_edit_csat": "✏️ ರೇಟಿಂಗ್ ಬದಲಾಯಿಸಿ",
+        "csat_prompt": "🙏 <b>ದೃಢೀಕರಿಸಿದ್ದಕ್ಕಾಗಿ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಬೆಂಬಲದ ಬಗ್ಗೆ ನಿಮ್ಮ ತೃಪ್ತಿಯನ್ನು ರೇಟ್ ಮಾಡಿ (1 😞 = ಕಳಪೆ, 5 🤩 = ಅತ್ಯುತ್ತಮ):",
+        "csat_thanks_low": "🙏 <b>ನಿಮ್ಮ {rating}/5 ಪ್ರತಿಕ್ರಿಯೆಗೆ ಧನ್ಯವಾದಗಳು.</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಸೇವೆಯಲ್ಲಿ ನಿಮ್ಮ ನಿರೀಕ್ಷೆಗಳನ್ನು ಪೂರೈಸಲು ಸಾಧ್ಯವಾಗದಿರುವುದಕ್ಕೆ ವಿಷಾದಿಸುತ್ತೇವೆ. ನಮ್ಮ ತಂಡ ಇದನ್ನು ಪರಿಶೀಲಿಸಲಿದೆ.",
+        "csat_thanks_mid": "🙏 <b>ನಿಮ್ಮ {rating}/5 ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಈಗ <b>ಪರಿಹರಿಸಲಾಗಿದೆ (Resolved)</b>. ನಮ್ಮ ಸೇವೆಯನ್ನು ಇನ್ನಷ್ಟು ಉತ್ತಮಗೊಳಿಸಲು ನಿಮ್ಮ ಪ್ರತಿಕ್ರಿಯೆ ಸಹಕಾರಿ.",
+        "csat_thanks_high": "🌟 <b>ನಿಮ್ಮ ಅದ್ಭುತ {rating}/5 ರೇಟಿಂಗ್‌ಗೆ ಧನ್ಯವಾದಗಳು!</b>\n\nಟಿಕೆಟ್ <code>{ticket_id}</code> ಈಗ <b>ಪರಿಹರಿಸಲಾಗಿದೆ (Resolved)</b>. ನಿಮಗೆ ಸಹಾಯ ಮಾಡಲು ಸಾಧ್ಯವಾಗಿದ್ದಕ್ಕೆ ನಮಗೆ ಸಂತೋಷವಾಗಿದೆ!",
         "dpdpa_title": "🔒 <b>ಗೌಪ್ಯತೆ ಮತ್ತು ಡೇಟಾ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>ಅರ್ಹತೆ:</b> <b>18 ವರ್ಷ ಮತ್ತು ಅದಕ್ಕಿಂತ ಹೆಚ್ಚಿನ ವಯಸ್ಸಿನವರಿಗೆ (18+)</b> ಮಾತ್ರ.\n"
@@ -1145,8 +1160,11 @@ WELCOME_COPY = {
         "btn_user_resolved": "✅ പരിഹരിച്ചു",
         "followup_prompt": "💬 <b>ടിക്കറ്റ് <code>{ticket_id}</code> — തുടർ മറുപടി</b>\n\nഞങ്ങളുടെ സപ്പോർട്ട് ടീമിന് അയയ്ക്കാൻ നിങ്ങളുടെ മറുപടി താഴെ ടൈപ്പ് ചെയ്യുക:",
         "followup_sent": "🙏 <b>മറുപടി അയച്ചു!</b> നിങ്ങളുടെ സന്ദേശം ടിക്കറ്റ് <code>{ticket_id}</code>-ൽ ചേർത്ത് വീണ്ടും തുറന്നിരിക്കുന്നു.",
-        "csat_prompt": "🙏 <b>സ്ഥിരീകരിച്ചതിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> സപ്പോർട്ടിൽ നിങ്ങൾ എത്രത്തോളം സംതൃപ്തനാണ്? താഴെ റേറ്റിംഗ് നൽകുക (1 = മോശം, 5 = മികച്ചത്):",
-        "csat_thanks": "🌟 <b>നിങ്ങളുടെ {rating}/5 റേറ്റിംഗിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> ഇപ്പോൾ <b>പരിഹരിച്ചു (Resolved)</b> എന്ന് രേഖപ്പെടുത്തി.",
+        "btn_edit_csat": "✏️ റേറ്റിംഗ് മാറ്റുക",
+        "csat_prompt": "🙏 <b>സ്ഥിരീകരിച്ചതിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> സപ്പോർട്ടിൽ നിങ്ങൾ എത്രത്തോളം സംതൃപ്തനാണ്? താഴെ റേറ്റിംഗ് നൽകുക (1 😞 = മോശം, 5 🤩 = മികച്ചത്):",
+        "csat_thanks_low": "🙏 <b>നിങ്ങളുടെ {rating}/5 പ്രതികരണത്തിന് നന്ദി.</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> സപ്പോർട്ടിൽ നിങ്ങളുടെ പ്രതീക്ഷയ്ക്കൊത്ത് ഉയരാൻ സാധിക്കാത്തതിൽ ഖേദിക്കുന്നു. സേവനം മെച്ചപ്പെടുത്താൻ ഞങ്ങളുടെ ടീം ഇത് പരിശോധിക്കും.",
+        "csat_thanks_mid": "🙏 <b>നിങ്ങളുടെ {rating}/5 റേറ്റിംഗിന് നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> ഇപ്പോൾ <b>പരിഹരിച്ചു (Resolved)</b> എന്ന് രേഖപ്പെടുത്തി. സേവനം കൂടുതൽ മെച്ചപ്പെടുത്താൻ നിങ്ങളുടെ അഭിപ്രായം സഹായിക്കും.",
+        "csat_thanks_high": "🌟 <b>നിങ്ങളുടെ മികച്ച {rating}/5 റേറ്റിംഗിന് വളരെ നന്ദി!</b>\n\nടിക്കറ്റ് <code>{ticket_id}</code> ഇപ്പോൾ <b>പരിഹരിച്ചു (Resolved)</b> എന്ന് രേഖപ്പെടുത്തി. നിങ്ങളെ സഹായിക്കാൻ കഴിഞ്ഞതിൽ സന്തോഷമുണ്ട്!",
         "dpdpa_title": "🔒 <b>സ്വകാര്യത & ഡാറ്റ (DPDPA 2023)</b>",
         "dpdpa_body": (
             "• <b>യോഗ്യത:</b> <b>18 വയസ്സും അതിൽ കൂടുതലുമുള്ളവർക്ക് (18+)</b> മാത്രം.\n"
@@ -2597,10 +2615,11 @@ def _build_user_support_reply_keyboard(lang: str, ticket_id: Optional[str]) -> I
 
 def _build_user_csat_keyboard(lang: str, ticket_id: Optional[str]) -> InlineKeyboardMarkup:
     c = copy_for(lang)
-    clean_tkt = (ticket_id or "NONE").upper()
+    clean_tkt = (ticket_id or "NONE").strip().upper() or "NONE"
+    emojis = {1: "1 😞", 2: "2 🙁", 3: "3 😐", 4: "4 🙂", 5: "5 🤩"}
     stars_row = [
         InlineKeyboardButton(
-            bold_btn(f"{score} ⭐"),
+            bold_btn(emojis[score]),
             callback_data=f"usr_sup_csat:{clean_tkt}:{score}",
         )
         for score in range(1, 6)
@@ -2616,6 +2635,76 @@ def _build_user_csat_keyboard(lang: str, ticket_id: Optional[str]) -> InlineKeyb
             ],
         ]
     )
+
+
+def _build_user_csat_confirmation_keyboard(lang: str, ticket_id: Optional[str]) -> InlineKeyboardMarkup:
+    c = copy_for(lang)
+    clean_tkt = (ticket_id or "NONE").strip().upper() or "NONE"
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton(
+                    bold_btn(c.get("btn_edit_csat", "✏️ Edit Ratings")),
+                    callback_data=f"usr_sup_res:{clean_tkt}",
+                ),
+            ],
+            [
+                InlineKeyboardButton(
+                    bold_btn(c.get("close_panel", "❌ Close")),
+                    callback_data=f"usr_sup_back:{clean_tkt}",
+                ),
+            ],
+        ]
+    )
+
+
+async def _notify_admin_csat_feedback(
+    bot,
+    ticket_id: str,
+    telegram_id: int,
+    username: str,
+    lang: str,
+    score: int,
+    is_edit: bool = False,
+) -> None:
+    admin_chat_id, admin_cfg_err = _parse_admin_support_chat_id(ADMIN_SUPPORT_CHAT_ID)
+    if admin_cfg_err or admin_chat_id is None:
+        return
+    score_emojis = {1: "1 😞", 2: "2 🙁", 3: "3 😐", 4: "4 🙂", 5: "5 🤩"}
+    score_label = score_emojis.get(score, f"{score}/5")
+    if score <= 2:
+        tier_label = "⚠️ Needs Recovery (1–2)"
+    elif score == 3:
+        tier_label = "ℹ️ Neutral (3)"
+    else:
+        tier_label = "🌟 Positive (4–5)"
+    status_tag = "Updated" if is_edit else "Submitted"
+    clean_tkt = (ticket_id or "NONE").strip().upper() or "NONE"
+    lang_name = LANG_NAMES_ENGLISH.get(lang, lang)
+    tkt_line = f"• <b>Ticket ID:</b> <code>{clean_tkt}</code>\n" if clean_tkt != "NONE" else ""
+    user_display = f"{username} (<code>{telegram_id}</code>)" if username else f"<code>{telegram_id}</code>"
+    text = (
+        f"📊 <b>CSAT Rating {status_tag}</b>\n\n"
+        f"{tkt_line}"
+        f"• <b>User:</b> {user_display}\n"
+        f"• <b>Language:</b> {lang_name} ({lang})\n"
+        f"• <b>Rating:</b> {score_label} ({tier_label})\n"
+        f"• <b>Ticket Status:</b> <code>resolved</code>"
+    )
+    kb = None
+    if score <= 3:
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton(bold_btn("✍️ Reply to User"), callback_data=f"sup_rp:{clean_tkt}:{telegram_id}")]]
+        )
+    try:
+        await bot.send_message(
+            chat_id=admin_chat_id,
+            text=text,
+            parse_mode=ParseMode.HTML,
+            reply_markup=kb,
+        )
+    except Exception as exc:
+        logger.error("Failed sending admin CSAT notification for ticket=%s: %s", clean_tkt, exc)
 
 
 async def _reopen_ticket_with_followup_in_db(
@@ -2816,12 +2905,20 @@ async def user_support_reply_action_callback(update: Update, context: ContextTyp
             score = max(1, min(5, int(parts[2])))
         except ValueError:
             score = 5
+        existing_ticket = await _lookup_ticket_in_db(tkt_id) if tkt_id != "NONE" else None
+        is_edit = bool(existing_ticket and existing_ticket.get("csat_rating") is not None)
         await _resolve_ticket_with_csat_in_db(tkt_id, telegram_id, score)
-        thanks_text = f"{hdr}{c['csat_thanks'].format(rating=score, ticket_id=display_tkt)}"
-        done_kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id}")]]
-        )
-        await safe_edit_or_reply(update, context, thanks_text, reply_markup=done_kb, preserve_source_message=False)
+        if score <= 2:
+            thanks_body = c.get("csat_thanks_low", c.get("csat_thanks")).format(rating=score, ticket_id=display_tkt)
+        elif score == 3:
+            thanks_body = c.get("csat_thanks_mid", c.get("csat_thanks")).format(rating=score, ticket_id=display_tkt)
+        else:
+            thanks_body = c.get("csat_thanks_high", c.get("csat_thanks")).format(rating=score, ticket_id=display_tkt)
+        thanks_text = f"{hdr}{thanks_body}"
+        confirm_kb = _build_user_csat_confirmation_keyboard(lang, tkt_id)
+        await safe_edit_or_reply(update, context, thanks_text, reply_markup=confirm_kb, preserve_source_message=False)
+        user_name = query.from_user.username or query.from_user.first_name or ""
+        await _notify_admin_csat_feedback(context.bot, tkt_id, telegram_id, user_name, lang, score, is_edit=is_edit)
         return ConversationHandler.END
 
     if action == "usr_sup_rp":
