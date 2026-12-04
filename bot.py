@@ -1346,15 +1346,31 @@ def generate_ticket_id(now_ist: Optional[datetime] = None) -> str:
     return f"TKT-{dt.strftime('%Y%m%d')}-{suffix:04d}"
 
 
+def _has_non_latin_script(text: str) -> bool:
+    """Returns True if text contains non-ASCII or non-Latin characters (e.g., Indic scripts)."""
+    if not text:
+        return False
+    for ch in text:
+        if not ch.isascii() and ch.isalpha():
+            return True
+    return False
+
+
 def _is_meaningful_translation(source_text: str, candidate: Optional[str], target_lang: str) -> bool:
+    """Validates whether candidate represents an actual translation rather than an echo/failure."""
     if not candidate:
         return False
     cand = candidate.strip()
     src = (source_text or "").strip()
+    tgt = (target_lang or "en").split("-")[0].lower()
     if not cand or cand.lower() == src.lower():
         return False
-    if target_lang != "en" and cand.isascii() and src.isascii():
+    if tgt != "en" and cand.isascii() and src.isascii():
         return False
+    if tgt == "en" and _has_non_latin_script(src) and not cand.isascii():
+        ascii_letters = sum(1 for c in cand if "a" <= c.lower() <= "z")
+        if ascii_letters < 2:
+            return False
     return True
 
 
@@ -2531,7 +2547,7 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
     parts = query.data.split(":")
     action = parts[0]
 
-    if action == "sup_tr" and len(parts) == 3:
+    if action in ("sup_tr", "sup_tr_retry") and len(parts) == 3:
         _, tkt_id, uid_str = parts
         try:
             target_uid = int(uid_str)
@@ -2546,25 +2562,62 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
         )
         if not src_text and query.message:
             raw_msg = query.message.text or query.message.caption or ""
-            m = re.search(r"Original Message:\s*\n(.+?)(?:\n\n|\n<i>|$)", raw_msg, re.DOTALL)
+            m = re.search(r"Original Message:\s*\n(.+?)(?:\n\n|\n<i>|$ dredging)", raw_msg, re.DOTALL)
+            if not m:
+                m = re.search(r"Original:\s*\n(.+?)(?:\n\n|\n<b>|$ dredging)", raw_msg, re.DOTALL)
             if m:
                 src_text = m.group(1).strip()
 
         user_lang, _ = await _get_user_lang_and_row(target_uid, (tkt_row or {}).get("preferred_language") or "en")
-        translated = await translate_text_resilient(src_text, "auto", "en", allow_phonetic_fallback=False)
-        if not _is_meaningful_translation(src_text, translated, "en"):
-            translated = f"(Already in English or auto-detected {user_lang}): {src_text}"
+        src_hint = user_lang if (_has_non_latin_script(src_text) and user_lang != "en") else "auto"
+        translated = await translate_text_resilient(src_text, src_hint, "en", allow_phonetic_fallback=False)
 
-        dismiss_kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_tr_close")]]
+        if not _is_meaningful_translation(src_text, translated, "en") and len(src_text.split()) <= 3:
+            framed = await translate_text_resilient(f"Message: {src_text}", src_hint, "en", allow_phonetic_fallback=False)
+            stripped = re.sub(r"^message:\s*", "", (framed or ""), flags=re.IGNORECASE).strip()
+            if _is_meaningful_translation(src_text, stripped, "en"):
+                translated = stripped
+
+        is_translated = _is_meaningful_translation(src_text, translated, "en")
+        needs_translation = _has_non_latin_script(src_text) or (user_lang != "en" and not src_text.isascii())
+
+        if is_translated:
+            status_body = translated
+            kb_rows = [[InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_tr_close")]]
+        elif needs_translation:
+            status_body = "⚠️ <i>Translation temporarily unavailable — tap Retry.</i>"
+            kb_rows = [
+                [
+                    InlineKeyboardButton(bold_btn("🔄 Retry"), callback_data=f"sup_tr_retry:{tkt_id}:{target_uid}"),
+                    InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_tr_close"),
+                ]
+            ]
+        else:
+            status_body = f"<i>(Already in English):</i> {src_text}"
+            kb_rows = [[InlineKeyboardButton(bold_btn("⬅️ Back"), callback_data="sup_tr_close")]]
+
+        card_text = (
+            f"🌐 <b>Translation — {tkt_id}</b> (User <code>{target_uid}</code>, lang={user_lang})\n\n"
+            f"<b>Original:</b>\n{src_text}\n\n"
+            f"<b>English Translation:</b>\n{status_body}"
         )
+        dismiss_kb = InlineKeyboardMarkup(kb_rows)
+
+        if action == "sup_tr_retry" and query.message:
+            try:
+                await query.message.edit_text(
+                    text=card_text,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=dismiss_kb,
+                )
+                return
+            except BadRequest as exc:
+                if "Message is not modified" in str(exc):
+                    return
+
         await context.bot.send_message(
             chat_id=admin_chat_id,
-            text=(
-                f"🌐 <b>Translation — {tkt_id}</b> (User <code>{target_uid}</code>, lang={user_lang})\n\n"
-                f"<b>Original:</b>\n{src_text}\n\n"
-                f"<b>English Translation:</b>\n{translated}"
-            ),
+            text=card_text,
             parse_mode=ParseMode.HTML,
             reply_markup=dismiss_kb,
         )
@@ -2736,6 +2789,11 @@ async def _stage_guided_reply_preview(
 
     if user_lang != "en":
         localized_reply = await translate_text_resilient(english_reply, "en", user_lang, allow_phonetic_fallback=False)
+        if not _is_meaningful_translation(english_reply, localized_reply, user_lang) and len(english_reply.split()) <= 3:
+            framed = await translate_text_resilient(f"Reply: {english_reply}", "en", user_lang, allow_phonetic_fallback=False)
+            cleaned = re.sub(r"^reply:\s*", "", (framed or ""), flags=re.IGNORECASE).strip()
+            if _is_meaningful_translation(english_reply, cleaned, user_lang):
+                localized_reply = cleaned
         if not _is_meaningful_translation(english_reply, localized_reply, user_lang):
             localized_reply = english_reply
     else:
@@ -2766,13 +2824,23 @@ async def _stage_guided_reply_preview(
 
     lang_label = LANG_NAMES_ENGLISH.get(user_lang, user_lang)
     tkt_line = f"• <b>Ticket ID:</b> <code>{ticket_id}</code>\n" if ticket_id else ""
+    has_distinct_translation = (
+        user_lang != "en"
+        and _is_meaningful_translation(english_reply, localized_reply, user_lang)
+    )
+    translated_section = (
+        f"\n\n<b>Translated {lang_label}:</b>\n{localized_reply}"
+        if has_distinct_translation
+        else "\n\n<i>(Will be sent in English)</i>"
+    )
     preview_text = (
         f"📋 <b>Reply Preview</b>\n\n"
         f"{tkt_line}"
         f"• <b>User ID:</b> <code>{target_uid}</code> ({lang_label})\n\n"
-        f"<b>Original English:</b>\n{english_reply}\n\n"
-        f"<b>Translated {lang_label}:</b>\n{localized_reply}"
+        f"<b>Original English:</b>\n{english_reply}"
+        f"{translated_section}"
     )
+
     kb = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton(bold_btn("✅ Confirm & Send"), callback_data=f"sup_ok:{target_uid}:{token}")],
@@ -2810,6 +2878,11 @@ async def _deliver_bilingual_support_reply(
     delivery_mode = "english_only"
     if user_lang != "en":
         localized_reply = await translate_text_resilient(english_reply, "en", user_lang, allow_phonetic_fallback=False)
+        if not _is_meaningful_translation(english_reply, localized_reply, user_lang) and len(english_reply.split()) <= 3:
+            framed = await translate_text_resilient(f"Reply: {english_reply}", "en", user_lang, allow_phonetic_fallback=False)
+            cleaned = re.sub(r"^reply:\s*", "", (framed or ""), flags=re.IGNORECASE).strip()
+            if _is_meaningful_translation(english_reply, cleaned, user_lang):
+                localized_reply = cleaned
         if _is_meaningful_translation(english_reply, localized_reply, user_lang):
             body = f"{localized_reply}\n\n<b>English:</b>\n{english_reply}"
             localized_for_log = localized_reply
@@ -2818,6 +2891,7 @@ async def _deliver_bilingual_support_reply(
             body = english_reply
     else:
         body = english_reply
+
 
     footer = f"\n\n<i>Ticket: <code>{ticket_id}</code></i>" if ticket_id else ""
     try:
@@ -5325,7 +5399,7 @@ def build_application() -> Application:
     app.add_handler(
         CallbackQueryHandler(
             admin_support_action_callback, 
-            pattern=r"^sup_(?:tr|rp|ok|ed|en|prev)(?:_close|_cancel|:|$)",
+            pattern=r"^sup_(?:tr|rp|ok|ed|en|prev)(?:_close|_cancel|_retry|:|$)",
         )
     )
     app.add_handler(
