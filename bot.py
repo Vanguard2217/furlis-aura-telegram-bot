@@ -1194,6 +1194,7 @@ LOCALITY_TRANSLATION_CACHE: dict[tuple[str, str], str] = {}
 # Ticket & reply draft/audit stores (backed by Postgres tables support_tickets,
 # support_ticket_replies, and admin_support_drafts with in-memory fallback)
 SUPPORT_TICKET_STORE: dict[str, dict] = {}
+ADMIN_CSAT_CARD_MSG_IDS: dict[str, int] = {}
 PENDING_ADMIN_REPLIES: dict[str, dict] = {}
 ADMIN_AWAITING_REPLY_CONTEXT: dict[int, dict] = {}
 
@@ -2678,8 +2679,9 @@ async def _notify_admin_csat_feedback(
         tier_label = "ℹ️ Neutral (3)"
     else:
         tier_label = "🌟 Positive (4–5)"
-    status_tag = "Updated" if is_edit else "Submitted"
     clean_tkt = (ticket_id or "NONE").strip().upper() or "NONE"
+    existing_msg_id = ADMIN_CSAT_CARD_MSG_IDS.get(clean_tkt) if clean_tkt != "NONE" else None
+    status_tag = "Updated" if (is_edit or existing_msg_id) else "Submitted"
     lang_name = LANG_NAMES_ENGLISH.get(lang, lang)
     tkt_line = f"• <b>Ticket ID:</b> <code>{clean_tkt}</code>\n" if clean_tkt != "NONE" else ""
     user_display = f"{username} (<code>{telegram_id}</code>)" if username else f"<code>{telegram_id}</code>"
@@ -2691,18 +2693,51 @@ async def _notify_admin_csat_feedback(
         f"• <b>Rating:</b> {score_label} ({tier_label})\n"
         f"• <b>Ticket Status:</b> <code>resolved</code>"
     )
-    kb = None
+    action_row = []
     if score <= 3:
-        kb = InlineKeyboardMarkup(
-            [[InlineKeyboardButton(bold_btn("✍️ Reply to User"), callback_data=f"sup_rp:{clean_tkt}:{telegram_id}")]]
+        action_row.append(
+            InlineKeyboardButton(
+                bold_btn("✍️ Reply to User"),
+                callback_data=f"sup_rp:{clean_tkt}:{telegram_id}",
+            )
         )
+    action_row.append(
+        InlineKeyboardButton(
+            bold_btn("✖️ Close"),
+            callback_data=f"sup_csat_close:{clean_tkt}",
+        )
+    )
+    kb = InlineKeyboardMarkup([action_row])
+
+    if existing_msg_id:
+        try:
+            await bot.edit_message_text(
+                chat_id=admin_chat_id,
+                message_id=existing_msg_id,
+                text=text,
+                parse_mode=ParseMode.HTML,
+                reply_markup=kb,
+            )
+            return
+        except BadRequest as exc:
+            if "Message is not modified" in str(exc):
+                return
+            try:
+                await bot.delete_message(chat_id=admin_chat_id, message_id=existing_msg_id)
+            except Exception:
+                pass
+        except Exception as exc:
+            logger.warning("In-place CSAT card edit failed for ticket=%s (falling back to send): %s", clean_tkt, exc)
+
     try:
-        await bot.send_message(
+        sent = await bot.send_message(
             chat_id=admin_chat_id,
             text=text,
             parse_mode=ParseMode.HTML,
             reply_markup=kb,
         )
+        if clean_tkt != "NONE" and sent:
+            ADMIN_CSAT_CARD_MSG_IDS[clean_tkt] = sent.message_id
     except Exception as exc:
         logger.error("Failed sending admin CSAT notification for ticket=%s: %s", clean_tkt, exc)
 
@@ -2930,13 +2965,22 @@ async def user_support_reply_action_callback(update: Update, context: ContextTyp
         prompt_kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id}")]]
         )
-        await safe_edit_or_reply(update, context, prompt_text, reply_markup=prompt_kb, preserve_source_message=True)
+        if query.message:
+            sent = await context.bot.send_message(
+                chat_id=query.message.chat_id,
+                text=prompt_text,
+                parse_mode=ParseMode.HTML,
+                reply_markup=prompt_kb,
+            )
+            track_onboarding_msg(context, sent.message_id)
+        else:
+            await safe_edit_or_reply(update, context, prompt_text, reply_markup=prompt_kb, preserve_source_message=True)
         return FOLLOWUP_TEXT
-
-    return ConversationHandler.END
 
 
 async def save_user_followup_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    context.user_data.pop("awaiting_followup", None)
+    tkt_id: Optional[str] = context.user_data.pop("followup_ticket_id", None)
     followup_body = (update.message.text or "").strip()
     user = update.effective_user
     telegram_id = user.id
@@ -2946,10 +2990,11 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
     c = copy_for(lang)
     hdr = get_card_header(lang)
 
-    tkt_id: Optional[str] = context.user_data.get("followup_ticket_id")
     display_tkt = (tkt_id or "Support").upper()
 
     if not followup_body:
+        context.user_data["awaiting_followup"] = True
+        context.user_data["followup_ticket_id"] = tkt_id
         kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton(bold_btn(c["back_simple"]), callback_data=f"usr_sup_back:{tkt_id or 'NONE'}")]]
         )
@@ -2959,6 +3004,7 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
             reply_markup=kb,
         )
         return FOLLOWUP_TEXT
+
 
     english_translation = await translate_text_resilient(
         followup_body, "auto", "en", allow_phonetic_fallback=False
@@ -2984,9 +3030,10 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
                 if _is_meaningful_translation(followup_body, english_translation, "en")
                 else ""
             )
-            tkt_line = f"• <b>Ticket ID:</b> <code>{tkt_id}</code> (Reopened)\n" if tkt_id else ""
-            reply_cmd_hint = f"/reply {tkt_id} &lt;message&gt;" if tkt_id else f"/reply {telegram_id} &lt;message&gt;"
-            await context.bot.send_message(
+            final_tkt_id = resolved_tkt_id or tkt_id
+            tkt_line = f"• <b>Ticket ID:</b> <code>{final_tkt_id}</code> (Reopened)\n" if final_tkt_id else ""
+            reply_cmd_hint = f"/reply {final_tkt_id} &lt;message&gt;" if final_tkt_id else f"/reply {telegram_id} &lt;message&gt;"
+            await context.bot.send_message(-
                 chat_id=admin_chat_id,
                 text=(
                     f"🔁 <b>AURA Support Follow-Up</b>\n\n"
@@ -2999,7 +3046,7 @@ async def save_user_followup_message(update: Update, context: ContextTypes.DEFAU
                     f"<i>Use buttons below, reply to this message, or use {reply_cmd_hint}</i>"
                 ),
                 parse_mode=ParseMode.HTML,
-                reply_markup=_build_admin_support_keyboard(tkt_id or "NONE", telegram_id),
+                reply_markup=_build_admin_support_keyboard(final_tkt_id or "NONE", telegram_id),
             )
         except Exception as exc:
             logger.error("Failed forwarding user follow-up to admin chat=%s: %s", admin_chat_id, exc)
@@ -3109,6 +3156,16 @@ async def admin_support_action_callback(update: Update, context: ContextTypes.DE
         return
 
     if action == "sup_tr_close":
+        if query.message:
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        return
+
+    if action == "sup_csat_close":
+        if len(parts) > 1 and parts[1].upper() != "NONE":
+            ADMIN_CSAT_CARD_MSG_IDS.pop(parts[1].strip().upper(), None)
         if query.message:
             try:
                 await query.message.delete()
@@ -5896,8 +5953,8 @@ def build_application() -> Application:
     app.add_handler(CommandHandler("reply", admin_reply_command))
     app.add_handler(
         CallbackQueryHandler(
-            admin_support_action_callback, 
-            pattern=r"^sup_(?:tr|rp|ok|ed|en|prev)(?:_close|_cancel|_retry|:|$)",
+            admin_support_action_callback,
+            pattern=r"^sup_(?:tr|rp|ok|ed|en|prev|csat)(?:_close|_cancel|_retry|:|$)",
         )
     )
     app.add_handler(
@@ -5907,12 +5964,19 @@ def build_application() -> Application:
         ),
         group=1,
     )
-    # User-side support reply lifecycle callbacks (Resolved / CSAT / Back outside active conversation)
+    # User-side support reply lifecycle callbacks (Reply / Resolved / CSAT / Back outside active conversation)
     app.add_handler(
         CallbackQueryHandler(
             user_support_reply_action_callback,
-            pattern=r"^usr_sup_(?:res|csat|back):",
+            pattern=r"^usr_sup_(?:rp|res|csat|back):",
         )
+    )
+    app.add_handler(
+        MessageHandler(
+            filters.TEXT & ~filters.COMMAND,
+            handle_free_text_input,
+        ),
+        group=2,
     )
 
     # Standalone panel / card / action callbacks outside active conversation
